@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#F1F5F9"/>
+  <radialGradient id="sb-bg" cx="50%" cy="45%" r="55%">
+    <stop offset="0%" stop-color="#FFFFFF"/>
+    <stop offset="100%" stop-color="#E2E8F0"/>
+  </radialGradient>
+  <rect width="400" height="300" fill="url(#sb-bg)"/>
+  <ellipse cx="170" cy="236" rx="130" ry="14" fill="#CBD5E1" opacity="0.7"/>
+  <ellipse cx="305" cy="238" rx="52" ry="12" fill="#CBD5E1" opacity="0.7"/>
+  <!-- Wireless Subwoofer -->
+  <rect x="262" y="86" width="84" height="148" rx="10" fill="#1E293B"/>
+  <rect x="268" y="92" width="72" height="136" rx="6" fill="#0F172A"/>
+  <circle cx="304" cy="148" r="28" fill="#1E293B" stroke="#334155" stroke-width="3"/>
+  <circle cx="304" cy="148" r="14" fill="#0F172A" stroke="#475569" stroke-width="2"/>
+  <rect x="284" y="198" width="40" height="10" rx="5" fill="#1E293B"/>
+  <!-- Main Soundbar -->
+  <rect x="38" y="182" width="246" height="44" rx="10" fill="#0F172A"/>
+  <rect x="46" y="190" width="230" height="28" rx="6" fill="#1E293B"/>
+  <line x1="56" y1="198" x2="266" y2="198" stroke="#334155" stroke-width="2" stroke-dasharray="3 4"/>
+  <line x1="56" y1="205" x2="266" y2="205" stroke="#334155" stroke-width="2" stroke-dasharray="3 4"/>
+  <line x1="56" y1="212" x2="266" y2="212" stroke="#334155" stroke-width="2" stroke-dasharray="3 4"/>
+  <rect x="144" y="199" width="34" height="10" rx="3" fill="#0284C7" opacity="0.9"/>
+  <circle cx="256" cy="204" r="3" fill="#10B981"/>
+</svg>
