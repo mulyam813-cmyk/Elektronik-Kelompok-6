@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Pencil,
   Trash2,
   ChevronLeft,
   ChevronRight,
-  Package,
   SearchX,
 } from "lucide-react";
-import type { InventoryProduct } from "@/types/inventory";
+import { DEFAULT_PRODUCT_IMAGE } from "@/data/mockData";
+import type { Produk } from "@/types/inventory";
 import {
   formatMarginLabel,
   formatNumber,
@@ -19,40 +19,37 @@ import {
 import { cn } from "@/lib/utils";
 
 interface DataTableProps {
-  items: InventoryProduct[];
+  items: Produk[];
   totalCatalogCount: number;
   totalFilteredCount: number;
   currentPage: number;
   rowsPerPage: number;
   totalPages: number;
   selectedIds: string[];
+  canManage: boolean;
   onToggleSelect: (id: string) => void;
   onToggleSelectAllPage: (pageIds: string[]) => void;
   onPageChange: (page: number) => void;
   onRowsPerPageChange: (rows: number) => void;
-  onEdit: (item: InventoryProduct) => void;
-  onDelete: (item: InventoryProduct) => void;
+  onEdit: (item: Produk) => void;
+  onDelete: (item: Produk) => void;
   onResetFilters: () => void;
 }
 
 function ProductThumbnail({ src, alt }: { src: string; alt: string }) {
-  const [failed, setFailed] = useState(false);
+  const [imgSrc, setImgSrc] = useState(src || DEFAULT_PRODUCT_IMAGE);
 
-  if (!src || failed) {
-    return (
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400">
-        <Package className="h-4 w-4" />
-      </div>
-    );
-  }
+  useEffect(() => {
+    setImgSrc(src || DEFAULT_PRODUCT_IMAGE);
+  }, [src]);
 
   return (
-    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5">
+    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={src}
+        src={imgSrc}
         alt={alt}
-        onError={() => setFailed(true)}
+        onError={() => setImgSrc(DEFAULT_PRODUCT_IMAGE)}
         className="h-full w-full rounded-md object-contain"
       />
     </div>
@@ -67,6 +64,7 @@ export function DataTable({
   rowsPerPage,
   totalPages,
   selectedIds,
+  canManage,
   onToggleSelect,
   onToggleSelectAllPage,
   onPageChange,
@@ -79,7 +77,8 @@ export function DataTable({
   const allPageSelected =
     pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
 
-  const startIndex = totalFilteredCount === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
+  const startIndex =
+    totalFilteredCount === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
   const endIndex = Math.min(currentPage * rowsPerPage, totalFilteredCount);
 
   const pageNumbers: number[] = [];
@@ -90,33 +89,36 @@ export function DataTable({
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[940px] border-collapse text-left">
+        <table className="w-full min-w-[900px] border-collapse text-left">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-              <th className="w-11 px-4 py-3.5">
-                <input
-                  type="checkbox"
-                  aria-label="Pilih semua barang di halaman ini"
-                  checked={allPageSelected}
-                  onChange={() => onToggleSelectAllPage(pageIds)}
-                  className="h-4 w-4 rounded border-slate-300 text-[#0A2558] focus:ring-[#0A2558]"
-                />
-              </th>
+              {canManage && (
+                <th className="w-11 px-4 py-3.5">
+                  <input
+                    type="checkbox"
+                    name="pilih_semua"
+                    aria-label="Pilih semua barang di halaman ini"
+                    checked={allPageSelected}
+                    onChange={() => onToggleSelectAllPage(pageIds)}
+                    className="h-4 w-4 rounded border-slate-300 text-[#0A2558] focus:ring-[#0A2558]"
+                  />
+                </th>
+              )}
               <th className="px-3 py-3.5">SKU / KODE</th>
-              <th className="px-3 py-3.5">NAMA BARANG &amp; MEREK</th>
+              <th className="px-3 py-3.5">NAMA PRODUK &amp; MEREK</th>
               <th className="px-3 py-3.5">KATEGORI</th>
-              <th className="px-3 py-3.5 text-right">HARGA BELI</th>
+              {canManage && <th className="px-3 py-3.5 text-right">HARGA BELI</th>}
               <th className="px-3 py-3.5 text-right">HARGA JUAL</th>
-              <th className="px-3 py-3.5 text-center">MARGIN</th>
+              {canManage && <th className="px-3 py-3.5 text-center">MARGIN</th>}
               <th className="px-3 py-3.5 text-center">STOK</th>
-              <th className="px-4 py-3.5 text-right">AKSI</th>
+              {canManage && <th className="px-4 py-3.5 text-right">AKSI</th>}
             </tr>
           </thead>
 
           <tbody className="divide-y divide-slate-100 text-[13px]">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-6 py-14 text-center">
+                <td colSpan={canManage ? 9 : 5} className="px-6 py-14 text-center">
                   <div className="mx-auto flex max-w-sm flex-col items-center">
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                       <SearchX className="h-6 w-6" />
@@ -140,11 +142,8 @@ export function DataTable({
             ) : (
               items.map((item) => {
                 const isSelected = selectedIds.includes(item.id);
-                const status = getStockStatus(item.stock);
-                const marginLabel = formatMarginLabel(
-                  item.purchasePrice,
-                  item.sellingPrice
-                );
+                const status = getStockStatus(item.stok);
+                const marginLabel = formatMarginLabel(item.harga_beli, item.harga);
 
                 return (
                   <tr
@@ -154,15 +153,18 @@ export function DataTable({
                       isSelected && "bg-blue-50/40"
                     )}
                   >
-                    <td className="px-4 py-3.5">
-                      <input
-                        type="checkbox"
-                        aria-label={`Pilih ${item.name}`}
-                        checked={isSelected}
-                        onChange={() => onToggleSelect(item.id)}
-                        className="h-4 w-4 rounded border-slate-300 text-[#0A2558] focus:ring-[#0A2558]"
-                      />
-                    </td>
+                    {canManage && (
+                      <td className="px-4 py-3.5">
+                        <input
+                          type="checkbox"
+                          name="pilih_produk"
+                          aria-label={`Pilih ${item.nama_produk}`}
+                          checked={isSelected}
+                          onChange={() => onToggleSelect(item.id)}
+                          className="h-4 w-4 rounded border-slate-300 text-[#0A2558] focus:ring-[#0A2558]"
+                        />
+                      </td>
+                    )}
 
                     {/* SKU */}
                     <td className="px-3 py-3.5">
@@ -174,13 +176,16 @@ export function DataTable({
                     {/* Product Name & Brand */}
                     <td className="px-3 py-3.5">
                       <div className="flex items-center gap-3">
-                        <ProductThumbnail src={item.image} alt={item.name} />
+                        <ProductThumbnail
+                          src={item.gambar_produk}
+                          alt={item.nama_produk}
+                        />
                         <div className="min-w-0">
                           <p className="truncate font-bold text-[#0A2558]">
-                            {item.name}
+                            {item.nama_produk}
                           </p>
                           <p className="mt-0.5 truncate text-[11.5px] font-medium text-slate-500">
-                            Merek: {item.brand} • {item.model}
+                            Merek: {item.merek} • {item.model}
                           </p>
                         </div>
                       </div>
@@ -189,26 +194,30 @@ export function DataTable({
                     {/* Category */}
                     <td className="px-3 py-3.5">
                       <span className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700">
-                        {item.category}
+                        {item.nama_kategori}
                       </span>
                     </td>
 
                     {/* Harga Beli */}
-                    <td className="px-3 py-3.5 text-right font-mono text-[12.5px] font-medium text-slate-600">
-                      {formatRupiah(item.purchasePrice)}
-                    </td>
+                    {canManage && (
+                      <td className="px-3 py-3.5 text-right font-mono text-[12.5px] font-medium text-slate-600">
+                        {formatRupiah(item.harga_beli)}
+                      </td>
+                    )}
 
                     {/* Harga Jual */}
                     <td className="px-3 py-3.5 text-right font-mono text-[13px] font-extrabold text-[#0A2558]">
-                      {formatRupiah(item.sellingPrice)}
+                      {formatRupiah(item.harga)}
                     </td>
 
                     {/* Margin */}
-                    <td className="px-3 py-3.5 text-center">
-                      <span className="inline-flex rounded-md bg-emerald-50 px-2 py-1 font-mono text-[11.5px] font-bold text-emerald-700 ring-1 ring-emerald-200/70">
-                        {marginLabel}
-                      </span>
-                    </td>
+                    {canManage && (
+                      <td className="px-3 py-3.5 text-center">
+                        <span className="inline-flex rounded-md bg-emerald-50 px-2 py-1 font-mono text-[11.5px] font-bold text-emerald-700 ring-1 ring-emerald-200/70">
+                          {marginLabel}
+                        </span>
+                      </td>
+                    )}
 
                     {/* Stok */}
                     <td className="px-3 py-3.5 text-center">
@@ -231,33 +240,35 @@ export function DataTable({
                             status === "Habis" && "bg-rose-600"
                           )}
                         />
-                        {item.stock} Unit ({status})
+                        {item.stok} Unit ({status})
                       </span>
                     </td>
 
                     {/* Actions */}
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center justify-end gap-1 opacity-85 transition-opacity group-hover:opacity-100">
-                        <button
-                          type="button"
-                          onClick={() => onEdit(item)}
-                          title="Edit barang"
-                          aria-label={`Edit ${item.name}`}
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-[#0A2558]"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDelete(item)}
-                          title="Hapus barang"
-                          aria-label={`Hapus ${item.name}`}
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
+                    {canManage && (
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="inline-flex items-center justify-end gap-1 opacity-85 transition-opacity group-hover:opacity-100">
+                          <button
+                            type="button"
+                            onClick={() => onEdit(item)}
+                            title="Edit barang"
+                            aria-label={`Edit ${item.nama_produk}`}
+                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-[#0A2558]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDelete(item)}
+                            title="Hapus barang"
+                            aria-label={`Hapus ${item.nama_produk}`}
+                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })
@@ -289,6 +300,7 @@ export function DataTable({
           <label className="inline-flex items-center gap-1.5">
             <span>Tampilkan</span>
             <select
+              name="baris_per_halaman"
               aria-label="Jumlah baris per halaman"
               value={rowsPerPage}
               onChange={(e) => onRowsPerPageChange(Number(e.target.value))}

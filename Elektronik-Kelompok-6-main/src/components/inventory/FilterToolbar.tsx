@@ -12,18 +12,20 @@ import {
   Barcode,
   Trash2,
 } from "lucide-react";
-import { PRODUCT_CATEGORIES } from "@/data/mockData";
+import type { Kategori } from "@/types/inventory";
 
 interface FilterToolbarProps {
   searchInputRef: RefObject<HTMLInputElement | null>;
   searchQuery: string;
   onSearchChange: (val: string) => void;
-  selectedCategory: string;
-  onCategoryChange: (cat: string) => void;
+  categories: Kategori[];
+  selectedCategoryId: string;
+  onCategoryChange: (catId: string) => void;
   selectedStockStatus: "Semua" | "Aman" | "Menipis" | "Habis";
   onStockStatusChange: (status: "Semua" | "Aman" | "Menipis" | "Habis") => void;
   barcodeMode: boolean;
   onToggleBarcodeMode: () => void;
+  canManage: boolean;
   selectedCount: number;
   onBulkDelete: () => void;
   onClearSelection: () => void;
@@ -37,12 +39,14 @@ export function FilterToolbar({
   searchInputRef,
   searchQuery,
   onSearchChange,
-  selectedCategory,
+  categories,
+  selectedCategoryId,
   onCategoryChange,
   selectedStockStatus,
   onStockStatusChange,
   barcodeMode,
   onToggleBarcodeMode,
+  canManage,
   selectedCount,
   onBulkDelete,
   onClearSelection,
@@ -53,7 +57,7 @@ export function FilterToolbar({
 }: FilterToolbarProps) {
   const hasActiveFilter =
     searchQuery.trim() !== "" ||
-    selectedCategory !== "Semua" ||
+    selectedCategoryId !== "semua" ||
     selectedStockStatus !== "Semua";
 
   return (
@@ -61,7 +65,7 @@ export function FilterToolbar({
       {/* Top Row: Search + Secondary & Primary Actions */}
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         {/* Search Input */}
-        <div className="relative flex-1 max-w-xl">
+        <div className="relative max-w-xl flex-1">
           {barcodeMode ? (
             <Barcode className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600" />
           ) : (
@@ -69,13 +73,14 @@ export function FilterToolbar({
           )}
           <input
             ref={searchInputRef}
+            name="cari_produk"
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={
               barcodeMode
                 ? "Mode Scan Barcode aktif — scan atau ketik kode SKU..."
-                : "Cari nama barang, tipe, atau SKU..."
+                : "Cari nama produk, merek, tipe, atau SKU..."
             }
             className={`w-full rounded-xl border py-2.5 pl-10 pr-20 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
               barcodeMode
@@ -111,14 +116,16 @@ export function FilterToolbar({
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onImportExcel}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[12.5px] font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-          >
-            <Upload className="h-3.5 w-3.5 text-slate-500" />
-            <span>Import Excel</span>
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={onImportExcel}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[12.5px] font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <Upload className="h-3.5 w-3.5 text-slate-500" />
+              <span>Import CSV</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -138,14 +145,16 @@ export function FilterToolbar({
             <span>Cetak Label</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onAddNew}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A2558] px-4 py-2 text-[12.5px] font-bold text-white shadow-sm transition-colors hover:bg-blue-900"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Tambah Barang Baru</span>
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={onAddNew}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A2558] px-4 py-2 text-[12.5px] font-bold text-white shadow-sm transition-colors hover:bg-blue-900"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Tambah Barang Baru</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -155,15 +164,16 @@ export function FilterToolbar({
           {/* Category Filter */}
           <div className="relative">
             <select
+              name="kategori_id"
               aria-label="Filter kategori"
-              value={selectedCategory}
+              value={selectedCategoryId}
               onChange={(e) => onCategoryChange(e.target.value)}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 pr-8 text-[12.5px] font-semibold text-slate-700 focus:border-[#0A2558] focus:bg-white focus:outline-none"
             >
-              <option value="Semua">Semua Kategori</option>
-              {PRODUCT_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
+              <option value="semua">Semua Kategori</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={String(cat.id)}>
+                  {cat.nama_kategori}
                 </option>
               ))}
             </select>
@@ -173,6 +183,7 @@ export function FilterToolbar({
           <div className="relative flex items-center">
             <Filter className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400" />
             <select
+              name="status_stok"
               aria-label="Filter status stok"
               value={selectedStockStatus}
               onChange={(e) =>
@@ -194,7 +205,7 @@ export function FilterToolbar({
               type="button"
               onClick={() => {
                 onSearchChange("");
-                onCategoryChange("Semua");
+                onCategoryChange("semua");
                 onStockStatusChange("Semua");
               }}
               className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[12px] font-semibold text-blue-700 hover:bg-blue-50"
@@ -206,7 +217,7 @@ export function FilterToolbar({
         </div>
 
         {/* Contextual Bulk Action */}
-        {selectedCount > 0 && (
+        {canManage && selectedCount > 0 && (
           <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-[12px]">
             <span className="font-bold text-[#0A2558]">
               {selectedCount} barang dipilih

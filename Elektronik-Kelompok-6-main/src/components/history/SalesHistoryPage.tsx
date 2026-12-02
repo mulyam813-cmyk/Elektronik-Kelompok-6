@@ -9,55 +9,75 @@ import {
   X,
   CheckCircle2,
 } from "lucide-react";
-import type { SalesTransaction } from "@/types/inventory";
+import type { Transaksi, UserAccount } from "@/types/inventory";
 import { formatRupiah } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 
 interface SalesHistoryPageProps {
-  history: SalesTransaction[];
+  history: Transaksi[];
+  currentUser: UserAccount;
 }
 
-export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
+export function SalesHistoryPage({
+  history,
+  currentUser,
+}: SalesHistoryPageProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [methodFilter, setMethodFilter] = useState("Semua");
-  const [selectedTrx, setSelectedTrx] = useState<SalesTransaction | null>(null);
+  const [selectedTrx, setSelectedTrx] = useState<Transaksi | null>(null);
+
+  const isPembeli = currentUser.role === "pembeli";
+
+  // Jika Pembeli, hanya tampilkan riwayat transaksi milik akun tersebut
+  const scopedHistory = useMemo(() => {
+    if (!isPembeli) return history;
+    return history.filter(
+      (t) =>
+        t.user_id === currentUser.id ||
+        t.pelanggan_id === currentUser.id ||
+        t.nama_pelanggan.toLowerCase() ===
+          currentUser.nama_lengkap.toLowerCase()
+    );
+  }, [history, isPembeli, currentUser]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return history.filter((trx) => {
-      if (methodFilter !== "Semua" && trx.paymentMethod !== methodFilter) {
+    return scopedHistory.filter((trx) => {
+      if (methodFilter !== "Semua" && trx.metode_pembayaran !== methodFilter) {
         return false;
       }
       if (!q) return true;
       return (
-        trx.invoiceNo.toLowerCase().includes(q) ||
-        trx.customerName.toLowerCase().includes(q) ||
-        trx.items.some((i) => i.name.toLowerCase().includes(q))
+        trx.no_invoice.toLowerCase().includes(q) ||
+        trx.nama_pelanggan.toLowerCase().includes(q) ||
+        trx.items.some((i) => i.nama_produk.toLowerCase().includes(q))
       );
     });
-  }, [history, searchQuery, methodFilter]);
+  }, [scopedHistory, searchQuery, methodFilter]);
 
   const totalRevenue = useMemo(
-    () => history.reduce((sum, t) => sum + t.total, 0),
-    [history]
+    () => scopedHistory.reduce((sum, t) => sum + t.total_bayar, 0),
+    [scopedHistory]
   );
   const totalUnitsSold = useMemo(
     () =>
-      history.reduce(
+      scopedHistory.reduce(
         (sum, t) => sum + t.items.reduce((s, it) => s + it.qty, 0),
         0
       ),
-    [history]
+    [scopedHistory]
   );
 
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-[21px] font-extrabold tracking-tight text-[#0A2558]">
-          Riwayat Penjualan
+          {isPembeli ? "Riwayat Pesanan Saya" : "Riwayat Penjualan"}
         </h1>
         <p className="text-[12.5px] font-medium text-slate-500">
-          Daftar transaksi sukses di Cabang Utama — Terminal MM-01
+          {isPembeli
+            ? `Daftar transaksi pembelian atas nama ${currentUser.nama_lengkap}`
+            : "Daftar transaksi sukses di Cabang Utama — Terminal MM-01"}
         </p>
       </div>
 
@@ -65,15 +85,15 @@ export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            TOTAL TRANSAKSI TERCATAT
+            {isPembeli ? "TOTAL PESANAN SAYA" : "TOTAL TRANSAKSI TERCATAT"}
           </p>
           <p className="mt-1.5 font-mono text-[24px] font-extrabold text-[#0A2558]">
-            {history.length} Struk
+            {scopedHistory.length} Struk
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            TOTAL OMSET PENJUALAN
+            {isPembeli ? "TOTAL BELANJA" : "TOTAL OMSET PENJUALAN"}
           </p>
           <p className="mt-1.5 font-mono text-[24px] font-extrabold text-emerald-700">
             {formatRupiah(totalRevenue)}
@@ -81,7 +101,7 @@ export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            TOTAL UNIT TERJUAL
+            {isPembeli ? "TOTAL UNIT DIBELI" : "TOTAL UNIT TERJUAL"}
           </p>
           <p className="mt-1.5 font-mono text-[24px] font-extrabold text-[#0A2558]">
             {totalUnitsSold} Unit
@@ -91,13 +111,14 @@ export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
 
       {/* Filter Bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
+        <div className="relative max-w-md flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
+            name="cari_transaksi"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari nomor invoice, pelanggan, atau nama barang..."
+            placeholder="Cari nomor invoice, pelanggan, atau nama produk..."
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-10 pr-3 text-[13px] focus:border-[#0A2558] focus:bg-white focus:outline-none"
           />
         </div>
@@ -154,23 +175,23 @@ export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
                     <tr key={trx.id} className="hover:bg-slate-50/80">
                       <td className="px-4 py-3.5">
                         <span className="rounded-lg bg-blue-50 px-2.5 py-1 font-mono text-[11px] font-bold text-blue-700">
-                          {trx.invoiceNo}
+                          {trx.no_invoice}
                         </span>
                       </td>
                       <td className="px-3 py-3.5 text-[12px] text-slate-600">
-                        {trx.completedAt}
+                        {trx.tanggal_transaksi}
                       </td>
                       <td className="px-3 py-3.5">
                         <p className="font-bold text-[#0A2558]">
-                          {trx.customerName}
+                          {trx.nama_pelanggan}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          {trx.customerTier} • Kasir: {trx.cashierName}
+                          {trx.tier_pelanggan} • Kasir: {trx.nama_kasir}
                         </p>
                       </td>
                       <td className="px-3 py-3.5">
                         <p className="font-medium text-slate-700">
-                          {trx.items[0]?.name}
+                          {trx.items[0]?.nama_produk}
                         </p>
                         <p className="text-[11px] text-slate-400">
                           {totalItems} unit ({trx.items.length} jenis barang)
@@ -179,11 +200,11 @@ export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
                       <td className="px-3 py-3.5 text-center">
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                           <CheckCircle2 className="h-3 w-3" />
-                          {trx.paymentMethod}
+                          {trx.metode_pembayaran}
                         </span>
                       </td>
                       <td className="px-3 py-3.5 text-right font-mono font-extrabold text-[#0A2558]">
-                        {formatRupiah(trx.total)}
+                        {formatRupiah(trx.total_bayar)}
                       </td>
                       <td className="px-4 py-3.5 text-right">
                         <button
@@ -215,10 +236,10 @@ export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
               <div>
                 <h3 className="text-[15.5px] font-bold text-[#0A2558]">
-                  Detail Transaksi {selectedTrx.invoiceNo}
+                  Detail Transaksi {selectedTrx.no_invoice}
                 </h3>
                 <p className="text-[12px] text-slate-500">
-                  {selectedTrx.completedAt} • Kasir: {selectedTrx.cashierName}
+                  {selectedTrx.tanggal_transaksi} • Kasir: {selectedTrx.nama_kasir}
                 </p>
               </div>
               <button
@@ -231,11 +252,21 @@ export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
             </div>
 
             <div id="thermal-receipt-print" className="space-y-4 p-5">
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px]">
-                <span className="text-slate-500">Pelanggan:</span>
-                <span className="font-bold text-[#0A2558]">
-                  {selectedTrx.customerName} ({selectedTrx.customerTier})
-                </span>
+              <div className="space-y-1 rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Pelanggan:</span>
+                  <span className="font-bold text-[#0A2558]">
+                    {selectedTrx.nama_pelanggan} ({selectedTrx.tier_pelanggan})
+                  </span>
+                </div>
+                {selectedTrx.alamat_pengiriman && (
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="text-slate-500">Alamat:</span>
+                    <span className="text-right font-medium text-slate-700">
+                      {selectedTrx.alamat_pengiriman}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
@@ -245,13 +276,15 @@ export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
                     className="flex items-center justify-between px-3.5 py-2.5 text-[12.5px]"
                   >
                     <div>
-                      <p className="font-bold text-[#0A2558]">{item.name}</p>
+                      <p className="font-bold text-[#0A2558]">
+                        {item.nama_produk}
+                      </p>
                       <p className="font-mono text-[11px] text-slate-500">
-                        {item.sku} • {item.qty} × {formatRupiah(item.price)}
+                        {item.sku} • {item.qty} × {formatRupiah(item.harga)}
                       </p>
                     </div>
                     <span className="font-mono font-bold text-[#0A2558]">
-                      {formatRupiah(item.price * item.qty)}
+                      {formatRupiah(item.subtotal)}
                     </span>
                   </div>
                 ))}
@@ -260,29 +293,41 @@ export function SalesHistoryPage({ history }: SalesHistoryPageProps) {
               <div className="space-y-1.5 rounded-xl bg-slate-50 p-3.5 text-[12.5px]">
                 <div className="flex justify-between text-slate-600">
                   <span>Subtotal</span>
-                  <span className="font-mono">{formatRupiah(selectedTrx.subtotal)}</span>
+                  <span className="font-mono">
+                    {formatRupiah(selectedTrx.subtotal)}
+                  </span>
                 </div>
-                {selectedTrx.discount > 0 && (
+                {selectedTrx.diskon > 0 && (
                   <div className="flex justify-between text-emerald-700">
                     <span>Diskon</span>
-                    <span className="font-mono">-{formatRupiah(selectedTrx.discount)}</span>
+                    <span className="font-mono">
+                      -{formatRupiah(selectedTrx.diskon)}
+                    </span>
                   </div>
                 )}
                 <div className="flex justify-between text-slate-600">
-                  <span>PPN (11%)</span>
-                  <span className="font-mono">{formatRupiah(selectedTrx.tax)}</span>
+                  <span>PPN</span>
+                  <span className="font-mono">
+                    {formatRupiah(selectedTrx.pajak)}
+                  </span>
                 </div>
                 <div className="flex justify-between border-t border-slate-200 pt-1.5 text-[14px] font-extrabold text-[#0A2558]">
-                  <span>Total ({selectedTrx.paymentMethod})</span>
-                  <span className="font-mono">{formatRupiah(selectedTrx.total)}</span>
+                  <span>Total ({selectedTrx.metode_pembayaran})</span>
+                  <span className="font-mono">
+                    {formatRupiah(selectedTrx.total_bayar)}
+                  </span>
                 </div>
                 <div className="flex justify-between text-slate-600">
                   <span>Dibayar</span>
-                  <span className="font-mono">{formatRupiah(selectedTrx.amountPaid)}</span>
+                  <span className="font-mono">
+                    {formatRupiah(selectedTrx.jumlah_bayar)}
+                  </span>
                 </div>
                 <div className="flex justify-between font-bold text-emerald-700">
                   <span>Kembalian</span>
-                  <span className="font-mono">{formatRupiah(selectedTrx.change)}</span>
+                  <span className="font-mono">
+                    {formatRupiah(selectedTrx.kembalian)}
+                  </span>
                 </div>
               </div>
             </div>

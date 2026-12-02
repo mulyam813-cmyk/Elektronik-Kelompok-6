@@ -8,6 +8,7 @@ interface InventoryHeaderProps {
   optimalCount: number;
   lastSyncLabel: string;
   isSyncing: boolean;
+  canManage: boolean;
   onSync: () => void;
 }
 
@@ -16,6 +17,7 @@ export function InventoryHeader({
   optimalCount,
   lastSyncLabel,
   isSyncing,
+  canManage,
   onSync,
 }: InventoryHeaderProps) {
   const safeTotal = Math.max(1, totalSku);
@@ -34,7 +36,7 @@ export function InventoryHeader({
             Katalog &amp; Manajemen Inventaris
           </h1>
           <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10.5px] font-bold tracking-wider text-[#0A2558] uppercase">
-            SUPER ADMIN
+            {canManage ? "SUPER ADMIN" : "MODE LIHAT STOK (KASIR)"}
           </span>
         </div>
 
@@ -75,7 +77,13 @@ export function InventoryHeader({
               cy="22"
               r={radius}
               fill="none"
-              stroke={healthPct >= 90 ? "#0A2558" : healthPct >= 75 ? "#2563EB" : "#DC2626"}
+              stroke={
+                healthPct >= 90
+                  ? "#0A2558"
+                  : healthPct >= 75
+                  ? "#2563EB"
+                  : "#DC2626"
+              }
               strokeWidth="4"
               strokeLinecap="round"
               strokeDasharray={circumference}

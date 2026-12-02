@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MegaMulyaLogo } from "./MegaMulyaLogo";
-
-type DemoRole = "kasir" | "admin";
+import { loginUser } from "@/services/api";
+import type { UserRole } from "@/types/inventory";
 
 interface DemoAccount {
-  role: DemoRole;
+  role: UserRole;
   label: string;
   username: string;
   password: string;
@@ -15,15 +16,21 @@ interface DemoAccount {
 
 const DEMO_ACCOUNTS: DemoAccount[] = [
   {
+    role: "admin",
+    label: "Admin",
+    username: "admin_mega",
+    password: "password123",
+  },
+  {
     role: "kasir",
     label: "Kasir",
     username: "kasir_mega",
     password: "password123",
   },
   {
-    role: "admin",
-    label: "Admin",
-    username: "admin_mega",
+    role: "pembeli",
+    label: "Pembeli",
+    username: "pembeli_mega",
     password: "password123",
   },
 ];
@@ -34,7 +41,7 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const [selectedDemo, setSelectedDemo] = useState<DemoRole | null>(null);
+  const [selectedDemo, setSelectedDemo] = useState<UserRole | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: "error" | "success" | "info";
@@ -51,7 +58,7 @@ export function LoginForm() {
   const handleForgotPassword = () => {
     setStatusMessage({
       type: "info",
-      text: "Silakan hubungi Admin Mega Mulya Elektronik untuk reset password akun Anda.",
+      text: "Untuk akun demo, gunakan password: password123. Atau hubungi Admin Mega Mulya Elektronik untuk reset password.",
     });
   };
 
@@ -62,7 +69,7 @@ export function LoginForm() {
     if (!username.trim() || !password.trim()) {
       setStatusMessage({
         type: "error",
-        text: "Username dan password wajib diisi.",
+        text: "Username / Email dan password wajib diisi.",
       });
       return;
     }
@@ -70,19 +77,36 @@ export function LoginForm() {
     setIsSubmitting(true);
 
     window.setTimeout(() => {
+      const hasil = loginUser(username, password);
       setIsSubmitting(false);
+
+      if (!hasil.ok) {
+        setStatusMessage({
+          type: "error",
+          text: hasil.error,
+        });
+        return;
+      }
+
+      const labelRole =
+        hasil.user.role === "admin"
+          ? "Admin"
+          : hasil.user.role === "kasir"
+          ? "Kasir"
+          : "Pembeli";
+
       setStatusMessage({
         type: "success",
-        text: `Berhasil masuk sebagai "${username.trim()}". Mengarahkan ke Dashboard POS...`,
+        text: `Berhasil masuk sebagai ${hasil.user.nama_lengkap} (${labelRole}). Mengarahkan ke sistem...`,
       });
       window.setTimeout(() => {
         router.push("/");
-      }, 400);
-    }, 450);
+      }, 450);
+    }, 300);
   };
 
   return (
-    <div className="w-full max-w-[392px] rounded-2xl border border-white/80 bg-white px-7 pb-7 pt-8 shadow-[0_14px_45px_-12px_rgba(24,39,75,0.10)] sm:px-8">
+    <div className="w-full max-w-[420px] rounded-2xl border border-white/80 bg-white px-7 pb-7 pt-8 shadow-[0_14px_45px_-12px_rgba(24,39,75,0.10)] sm:px-8">
       {/* Header / Brand */}
       <div className="text-center">
         <MegaMulyaLogo />
@@ -96,13 +120,13 @@ export function LoginForm() {
 
       {/* Form */}
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
-        {/* Username */}
+        {/* Username / Email */}
         <div>
           <label
             htmlFor="username"
             className="mb-1.5 block text-[12px] font-semibold text-[#1e293b]"
           >
-            Username
+            Username atau Email
           </label>
           <div className="relative flex items-center">
             <span className="pointer-events-none absolute left-3.5 text-slate-400">
@@ -131,7 +155,7 @@ export function LoginForm() {
                 setUsername(e.target.value);
                 setSelectedDemo(null);
               }}
-              placeholder="Masukkan username (contoh: kasir1 / admin)"
+              placeholder="Contoh: admin_mega / kasir_mega / email"
               className="h-[42px] w-full rounded-lg border border-transparent bg-[#eef1f8] pl-10 pr-3.5 text-[13px] text-slate-800 placeholder:text-slate-400 transition-all focus:border-[#0b5cc5]/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0b5cc5]/15"
             />
           </div>
@@ -222,6 +246,7 @@ export function LoginForm() {
           <label className="inline-flex cursor-pointer items-center gap-2 select-none">
             <input
               type="checkbox"
+              name="remember_me"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
               className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 text-[#0b5cc5] accent-[#0b5cc5] focus:ring-[#0b5cc5]"
@@ -245,8 +270,8 @@ export function LoginForm() {
               statusMessage.type === "error"
                 ? "bg-red-50 text-red-700 ring-1 ring-red-200/70"
                 : statusMessage.type === "success"
-                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
-                  : "bg-blue-50 text-[#0b5cc5] ring-1 ring-blue-200/70"
+                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
+                : "bg-blue-50 text-[#0b5cc5] ring-1 ring-blue-200/70"
             }`}
           >
             {statusMessage.text}
@@ -279,32 +304,29 @@ export function LoginForm() {
         </button>
       </form>
 
-      {/* Akses Cepat (Demo Mode) */}
-      <div className="mt-6 rounded-xl border border-slate-100 bg-[#f5f7fc] p-3.5">
+      {/* Link ke Register */}
+      <p className="mt-4 text-center text-[12.5px] text-slate-600">
+        Belum punya akun?{" "}
+        <Link
+          href="/register"
+          className="font-bold text-[#0b5cc5] hover:text-[#08479c] hover:underline"
+        >
+          Daftar Akun Baru
+        </Link>
+      </p>
+
+      {/* Akses Cepat (Demo Mode 3 Peran) */}
+      <div className="mt-5 rounded-xl border border-slate-100 bg-[#f5f7fc] p-3.5">
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="text-slate-500"
-              aria-hidden="true"
-            >
-              <circle cx="7.5" cy="15.5" r="5.5" />
-              <path d="m21 2-9.6 9.6" />
-              <path d="m15.5 7.5 3 3L22 7l-3-3" />
-            </svg>
-            <span>Akses Cepat (Demo Mode)</span>
+            <span>Akses Cepat (Demo 3 Peran)</span>
           </div>
-          <span className="font-mono text-[11px] text-slate-400">v2.4</span>
+          <span className="font-mono text-[10.5px] text-slate-400">
+            pass: password123
+          </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           {DEMO_ACCOUNTS.map((account) => {
             const isSelected = selectedDemo === account.role;
             return (
@@ -312,55 +334,18 @@ export function LoginForm() {
                 key={account.role}
                 type="button"
                 onClick={() => handleQuickDemo(account)}
-                className={`group flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-all ${
+                className={`group flex cursor-pointer flex-col rounded-lg border px-2.5 py-2 text-left transition-all ${
                   isSelected
-                    ? "border-[#0b5cc5]/50 bg-blue-50/40 ring-1 ring-[#0b5cc5]/20"
+                    ? "border-[#0b5cc5]/50 bg-blue-50/60 ring-1 ring-[#0b5cc5]/20"
                     : "border-slate-200/75 bg-white hover:border-[#0b5cc5]/35 hover:bg-blue-50/20"
                 }`}
               >
-                <div className="min-w-0">
-                  <p className="text-[12px] font-bold leading-tight text-slate-800">
-                    {account.label}
-                  </p>
-                  <p className="mt-0.5 truncate font-mono text-[10.5px] text-slate-400">
-                    {account.username}
-                  </p>
-                </div>
-                <span className="ml-2 shrink-0 text-slate-400 transition-colors group-hover:text-[#0b5cc5]">
-                  {account.role === "kasir" ? (
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" />
-                      <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" />
-                      <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" />
-                      <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
-                    </svg>
-                  ) : (
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
-                      <path d="m9 12 2 2 4-4" />
-                    </svg>
-                  )}
-                </span>
+                <p className="text-[12px] font-bold leading-tight text-slate-800">
+                  {account.label}
+                </p>
+                <p className="mt-0.5 truncate font-mono text-[10px] text-slate-400">
+                  {account.username}
+                </p>
               </button>
             );
           })}
@@ -382,7 +367,7 @@ export function LoginForm() {
       </div>
 
       {/* Copyright */}
-      <p className="mt-5 text-center text-[10.5px] text-slate-400">
+      <p className="mt-4 text-center text-[10.5px] text-slate-400">
         &copy; 2026 Mega Mulya Elektronik &bull; Hak Cipta Dilindungi
       </p>
     </div>

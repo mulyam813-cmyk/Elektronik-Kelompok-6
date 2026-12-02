@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, type FormEvent } from "react";
+import { useState, useMemo, useEffect, type FormEvent } from "react";
 import {
   BarChart3,
   Store,
@@ -9,13 +9,21 @@ import {
   TrendingUp,
   CheckCircle2,
 } from "lucide-react";
-import { PRODUCT_CATEGORIES, WEEKLY_SALES_REPORT } from "@/data/mockData";
-import type { InventoryProduct, SalesTransaction } from "@/types/inventory";
+import { WEEKLY_SALES_REPORT } from "@/data/mockData";
+import type {
+  Kategori,
+  PengaturanToko,
+  Produk,
+  Transaksi,
+} from "@/types/inventory";
 import { formatCompactRupiah, formatRupiah } from "@/utils/formatters";
 
 interface SettingsReportPageProps {
-  products: InventoryProduct[];
-  history: SalesTransaction[];
+  products: Produk[];
+  categories: Kategori[];
+  history: Transaksi[];
+  storeSettings: PengaturanToko;
+  onSaveStoreSettings: (data: PengaturanToko) => void;
   onNotify: (
     type: "success" | "info" | "warning" | "error",
     title: string,
@@ -25,17 +33,30 @@ interface SettingsReportPageProps {
 
 export function SettingsReportPage({
   products,
+  categories,
   history,
+  storeSettings,
+  onSaveStoreSettings,
   onNotify,
 }: SettingsReportPageProps) {
-  const [storeName, setStoreName] = useState("Mega Mulya Elektronik");
-  const [branchName, setBranchName] = useState("Cabang Utama - Mega Mulya");
-  const [terminalCode, setTerminalCode] = useState("MM-01");
-  const [cashierName, setCashierName] = useState("Ahmad Subagyo");
-  const [taxRate, setTaxRate] = useState("11");
+  const [namaToko, setNamaToko] = useState(storeSettings.nama_toko);
+  const [namaCabang, setNamaCabang] = useState(storeSettings.nama_cabang);
+  const [kodeTerminal, setKodeTerminal] = useState(storeSettings.kode_terminal);
+  const [tarifPpn, setTarifPpn] = useState(String(storeSettings.tarif_ppn));
+  const [alamatToko, setAlamatToko] = useState(storeSettings.alamat_toko);
+  const [noTelpToko, setNoTelpToko] = useState(storeSettings.no_telp_toko);
+
+  useEffect(() => {
+    setNamaToko(storeSettings.nama_toko);
+    setNamaCabang(storeSettings.nama_cabang);
+    setKodeTerminal(storeSettings.kode_terminal);
+    setTarifPpn(String(storeSettings.tarif_ppn));
+    setAlamatToko(storeSettings.alamat_toko);
+    setNoTelpToko(storeSettings.no_telp_toko);
+  }, [storeSettings]);
 
   const todaySalesTotal = useMemo(
-    () => history.reduce((sum, trx) => sum + trx.total, 0),
+    () => history.reduce((sum, trx) => sum + trx.total_bayar, 0),
     [history]
   );
 
@@ -54,29 +75,50 @@ export function SettingsReportPage({
   const maxOmset = Math.max(...weeklyChartData.map((d) => d.omset), 1);
 
   const categoryBreakdown = useMemo(() => {
-    return PRODUCT_CATEGORIES.map((cat) => {
-      const items = products.filter((p) => p.category === cat);
-      const totalStock = items.reduce((s, i) => s + i.stock, 0);
-      const stockValue = items.reduce(
-        (s, i) => s + i.purchasePrice * i.stock,
-        0
-      );
+    return categories.map((cat) => {
+      const items = products.filter((p) => p.kategori_id === cat.id);
+      const totalStock = items.reduce((s, i) => s + i.stok, 0);
+      const stockValue = items.reduce((s, i) => s + i.harga_beli * i.stok, 0);
       return {
-        category: cat,
+        kategori_id: cat.id,
+        nama_kategori: cat.nama_kategori,
         skuCount: items.length,
         totalStock,
         stockValue,
       };
     });
-  }, [products]);
+  }, [products, categories]);
 
   const handleSaveSettings = (e: FormEvent) => {
     e.preventDefault();
-    onNotify(
-      "success",
-      "Pengaturan Terminal Disimpan",
-      `Konfigurasi ${storeName} (${terminalCode}) telah diperbarui.`
-    );
+    const numericTax = Number(tarifPpn);
+
+    if (!namaToko.trim() || !namaCabang.trim() || !kodeTerminal.trim()) {
+      onNotify(
+        "error",
+        "Form Pengaturan Belum Lengkap",
+        "Nama Toko, Nama Cabang, dan Kode Terminal wajib diisi."
+      );
+      return;
+    }
+
+    if (!Number.isFinite(numericTax) || numericTax < 0 || numericTax > 25) {
+      onNotify(
+        "error",
+        "Tarif PPN Tidak Valid",
+        "Tarif PPN harus di antara 0% sampai 25%."
+      );
+      return;
+    }
+
+    onSaveStoreSettings({
+      nama_toko: namaToko.trim(),
+      nama_cabang: namaCabang.trim(),
+      kode_terminal: kodeTerminal.trim().toUpperCase(),
+      tarif_ppn: numericTax,
+      alamat_toko: alamatToko.trim(),
+      no_telp_toko: noTelpToko.trim(),
+    });
   };
 
   return (
@@ -86,7 +128,7 @@ export function SettingsReportPage({
           Pengaturan &amp; Laporan
         </h1>
         <p className="text-[12.5px] font-medium text-slate-500">
-          Ringkasan penjualan harian, distribusi aset inventaris, dan konfigurasi Terminal MM-01
+          Ringkasan penjualan harian, distribusi aset inventaris, dan konfigurasi Terminal {storeSettings.kode_terminal}
         </p>
       </div>
 
@@ -104,7 +146,7 @@ export function SettingsReportPage({
                   Laporan Penjualan 7 Hari Terakhir
                 </h2>
                 <p className="text-[11.5px] text-slate-500">
-                  Omset harian Cabang Utama - Mega Mulya
+                  Omset harian {storeSettings.nama_cabang}
                 </p>
               </div>
             </div>
@@ -116,7 +158,10 @@ export function SettingsReportPage({
 
           <div className="mt-6 flex h-52 items-end justify-between gap-2.5 border-b border-slate-200 pb-3">
             {weeklyChartData.map((bar) => {
-              const heightPct = Math.max(12, Math.round((bar.omset / maxOmset) * 100));
+              const heightPct = Math.max(
+                12,
+                Math.round((bar.omset / maxOmset) * 100)
+              );
               return (
                 <div
                   key={bar.day}
@@ -156,7 +201,7 @@ export function SettingsReportPage({
                 {history.length} Struk
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3 col-span-2 sm:col-span-1">
+            <div className="col-span-2 rounded-xl bg-slate-50 p-3 sm:col-span-1">
               <p className="text-[11px] font-semibold text-slate-500">
                 Rata-rata Keranjang
               </p>
@@ -181,12 +226,12 @@ export function SettingsReportPage({
           <div className="mt-4 space-y-2.5">
             {categoryBreakdown.map((cat) => (
               <div
-                key={cat.category}
+                key={cat.kategori_id}
                 className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
               >
                 <div>
                   <p className="text-[13px] font-bold text-[#0A2558]">
-                    {cat.category}
+                    {cat.nama_kategori}
                   </p>
                   <p className="text-[11px] text-slate-500">
                     {cat.skuCount} SKU • {cat.totalStock} Unit tersedia
@@ -229,60 +274,101 @@ export function SettingsReportPage({
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <label className="mb-1.5 block text-[12px] font-bold text-slate-700">
+            <label
+              htmlFor="nama_toko"
+              className="mb-1.5 block text-[12px] font-bold text-slate-700"
+            >
               Nama Toko
             </label>
             <input
+              id="nama_toko"
+              name="nama_toko"
               type="text"
-              value={storeName}
-              onChange={(e) => setStoreName(e.target.value)}
+              value={namaToko}
+              onChange={(e) => setNamaToko(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[13px] text-slate-800 focus:border-[#0A2558] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-[12px] font-bold text-slate-700">
+            <label
+              htmlFor="nama_cabang"
+              className="mb-1.5 block text-[12px] font-bold text-slate-700"
+            >
               Nama Cabang
             </label>
             <input
+              id="nama_cabang"
+              name="nama_cabang"
               type="text"
-              value={branchName}
-              onChange={(e) => setBranchName(e.target.value)}
+              value={namaCabang}
+              onChange={(e) => setNamaCabang(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[13px] text-slate-800 focus:border-[#0A2558] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-[12px] font-bold text-slate-700">
+            <label
+              htmlFor="kode_terminal"
+              className="mb-1.5 block text-[12px] font-bold text-slate-700"
+            >
               Kode Terminal
             </label>
             <input
+              id="kode_terminal"
+              name="kode_terminal"
               type="text"
-              value={terminalCode}
-              onChange={(e) => setTerminalCode(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-mono text-[13px] font-bold text-[#0A2558] focus:border-[#0A2558] focus:bg-white focus:outline-none"
+              value={kodeTerminal}
+              onChange={(e) => setKodeTerminal(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-mono text-[13px] font-bold text-[#0A2558] uppercase focus:border-[#0A2558] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-[12px] font-bold text-slate-700">
-              Operator Kasir Aktif
+            <label
+              htmlFor="no_telp_toko"
+              className="mb-1.5 block text-[12px] font-bold text-slate-700"
+            >
+              Nomor Telepon Toko
             </label>
             <input
+              id="no_telp_toko"
+              name="no_telp_toko"
               type="text"
-              value={cashierName}
-              onChange={(e) => setCashierName(e.target.value)}
+              value={noTelpToko}
+              onChange={(e) => setNoTelpToko(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[13px] text-slate-800 focus:border-[#0A2558] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-[12px] font-bold text-slate-700">
+            <label
+              htmlFor="tarif_ppn"
+              className="mb-1.5 block text-[12px] font-bold text-slate-700"
+            >
               Tarif PPN Default (%)
             </label>
             <input
+              id="tarif_ppn"
+              name="tarif_ppn"
               type="number"
               min={0}
               max={25}
-              value={taxRate}
-              onChange={(e) => setTaxRate(e.target.value)}
+              value={tarifPpn}
+              onChange={(e) => setTarifPpn(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-mono text-[13px] text-slate-800 focus:border-[#0A2558] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="alamat_toko"
+              className="mb-1.5 block text-[12px] font-bold text-slate-700"
+            >
+              Alamat Toko
+            </label>
+            <input
+              id="alamat_toko"
+              name="alamat_toko"
+              type="text"
+              value={alamatToko}
+              onChange={(e) => setAlamatToko(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[13px] text-slate-800 focus:border-[#0A2558] focus:bg-white focus:outline-none"
             />
           </div>
         </div>

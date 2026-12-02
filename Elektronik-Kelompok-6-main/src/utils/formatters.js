@@ -35,15 +35,15 @@ export function formatCompactRupiah(value) {
  * Menghitung persentase margin keuntungan:
  * ((Harga Jual - Harga Beli) / Harga Beli) * 100
  */
-export function calculateMarginPercent(purchasePrice, sellingPrice) {
-  const buy = Number(purchasePrice) || 0;
-  const sell = Number(sellingPrice) || 0;
+export function calculateMarginPercent(harga_beli, harga) {
+  const buy = Number(harga_beli) || 0;
+  const sell = Number(harga) || 0;
   if (buy <= 0) return 0;
   return ((sell - buy) / buy) * 100;
 }
 
-export function formatMarginLabel(purchasePrice, sellingPrice) {
-  const pct = calculateMarginPercent(purchasePrice, sellingPrice);
+export function formatMarginLabel(harga_beli, harga) {
+  const pct = calculateMarginPercent(harga_beli, harga);
   const sign = pct >= 0 ? "+" : "";
   return `${sign}${pct.toFixed(1)}%`;
 }
@@ -54,11 +54,21 @@ export function formatMarginLabel(purchasePrice, sellingPrice) {
  * 1..4 -> "Menipis"
  * 0    -> "Habis"
  */
-export function getStockStatus(stock) {
-  const qty = Number(stock) || 0;
+export function getStockStatus(stok) {
+  const qty = Number(stok) || 0;
   if (qty <= 0) return "Habis";
   if (qty < 5) return "Menipis";
   return "Aman";
+}
+
+export function getInitials(nama_lengkap) {
+  const parts = String(nama_lengkap || "U")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 const DAYS_SHORT = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -98,10 +108,18 @@ export function formatShortTimeWib(date) {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())} WIB`;
 }
 
-export function exportInventoryToCsv(products, filename = "inventaris-mega-mulya.csv") {
+export function formatTanggalTransaksi(date) {
+  const d = date instanceof Date ? date : new Date();
+  return `${pad2(d.getDate())} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()} • ${formatShortTimeWib(d)}`;
+}
+
+export function exportInventoryToCsv(
+  products,
+  filename = "inventaris-mega-mulya.csv"
+) {
   const headers = [
     "SKU",
-    "Nama Barang",
+    "Nama Produk",
     "Merek",
     "Model",
     "Kategori",
@@ -121,18 +139,18 @@ export function exportInventoryToCsv(products, filename = "inventaris-mega-mulya
   };
 
   const rows = products.map((item) => {
-    const margin = calculateMarginPercent(item.purchasePrice, item.sellingPrice).toFixed(1);
-    const status = getStockStatus(item.stock);
+    const margin = calculateMarginPercent(item.harga_beli, item.harga).toFixed(1);
+    const status = getStockStatus(item.stok);
     return [
       item.sku,
-      item.name,
-      item.brand,
+      item.nama_produk,
+      item.merek,
       item.model,
-      item.category,
-      item.purchasePrice,
-      item.sellingPrice,
+      item.nama_kategori,
+      item.harga_beli,
+      item.harga,
       `${margin}%`,
-      item.stock,
+      item.stok,
       status,
     ]
       .map(escapeCell)

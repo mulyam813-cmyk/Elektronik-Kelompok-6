@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { INITIAL_PRODUCTS, INVENTORY_BASELINE } from "@/data/mockData";
-import type { InventoryProduct, StockActivityLog } from "@/types/inventory";
+import type { Kategori, LogStok, Produk } from "@/types/inventory";
 import { exportInventoryToCsv, getStockStatus } from "@/utils/formatters";
 import { InventoryHeader } from "./InventoryHeader";
 import { StatCards } from "./StatCards";
@@ -18,16 +18,21 @@ import {
 } from "./InventoryModals";
 
 interface InventoryPageProps {
-  products: InventoryProduct[];
-  stockLogs: StockActivityLog[];
+  products: Produk[];
+  categories: Kategori[];
+  stockLogs: LogStok[];
+  canManage: boolean;
   externalStockFilter: "Semua" | "Aman" | "Menipis" | "Habis";
   onChangeExternalStockFilter: (
     val: "Semua" | "Aman" | "Menipis" | "Habis"
   ) => void;
-  onAddProduct: (data: Omit<InventoryProduct, "id">) => void;
-  onUpdateProduct: (id: string, data: Omit<InventoryProduct, "id">) => void;
+  onAddProduct: (data: Omit<Produk, "id" | "nama_kategori">) => boolean;
+  onUpdateProduct: (
+    id: string,
+    data: Omit<Produk, "id" | "nama_kategori">
+  ) => boolean;
   onDeleteProducts: (ids: string[]) => void;
-  onImportProducts: (rows: Array<Omit<InventoryProduct, "id">>) => void;
+  onImportProducts: (rows: Array<Omit<Produk, "id" | "nama_kategori">>) => void;
   onNotify: (
     type: "success" | "info" | "warning" | "error",
     title: string,
@@ -36,15 +41,15 @@ interface InventoryPageProps {
 }
 
 const INITIAL_STATS = (() => {
-  const initialValue = (INITIAL_PRODUCTS as InventoryProduct[]).reduce(
-    (sum, p) => sum + p.purchasePrice * p.stock,
+  const initialValue = (INITIAL_PRODUCTS as Produk[]).reduce(
+    (sum, p) => sum + p.harga_beli * p.stok,
     0
   );
-  const initialLow = (INITIAL_PRODUCTS as InventoryProduct[]).filter(
-    (p) => getStockStatus(p.stock) === "Menipis"
+  const initialLow = (INITIAL_PRODUCTS as Produk[]).filter(
+    (p) => getStockStatus(p.stok) === "Menipis"
   ).length;
-  const initialOut = (INITIAL_PRODUCTS as InventoryProduct[]).filter(
-    (p) => getStockStatus(p.stock) === "Habis"
+  const initialOut = (INITIAL_PRODUCTS as Produk[]).filter(
+    (p) => getStockStatus(p.stok) === "Habis"
   ).length;
   return {
     count: INITIAL_PRODUCTS.length,
@@ -56,7 +61,9 @@ const INITIAL_STATS = (() => {
 
 export function InventoryPage({
   products,
+  categories,
   stockLogs,
+  canManage,
   externalStockFilter,
   onChangeExternalStockFilter,
   onAddProduct,
@@ -68,7 +75,7 @@ export function InventoryPage({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("Semua");
+  const [selectedCategoryId, setSelectedCategoryId] = useState("semua");
   const [barcodeMode, setBarcodeMode] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -80,9 +87,7 @@ export function InventoryPage({
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<InventoryProduct | null>(
-    null
-  );
+  const [editingProduct, setEditingProduct] = useState<Produk | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     ids: string[];
     label: string;
@@ -123,37 +128,38 @@ export function InventoryPage({
   // Live KPI computation anchored to baseline metrics
   const kpi = useMemo(() => {
     const currentValue = products.reduce(
-      (sum, p) => sum + p.purchasePrice * p.stock,
+      (sum, p) => sum + p.harga_beli * p.stok,
       0
     );
     const currentLow = products.filter(
-      (p) => getStockStatus(p.stock) === "Menipis"
+      (p) => getStockStatus(p.stok) === "Menipis"
     ).length;
     const currentOut = products.filter(
-      (p) => getStockStatus(p.stock) === "Habis"
+      (p) => getStockStatus(p.stok) === "Habis"
     ).length;
 
     const deltaCount = products.length - INITIAL_STATS.count;
     const totalSku = Math.max(
       products.length,
-      INVENTORY_BASELINE.totalSku + deltaCount
+      INVENTORY_BASELINE.total_sku + deltaCount
     );
     const totalValue = Math.max(
       0,
-      INVENTORY_BASELINE.totalInventoryValue + (currentValue - INITIAL_STATS.value)
+      INVENTORY_BASELINE.total_nilai_inventaris +
+        (currentValue - INITIAL_STATS.value)
     );
     const lowStock = Math.max(
       0,
-      INVENTORY_BASELINE.lowStockCount + (currentLow - INITIAL_STATS.low)
+      INVENTORY_BASELINE.jumlah_stok_menipis + (currentLow - INITIAL_STATS.low)
     );
     const outOfStock = Math.max(
       0,
-      INVENTORY_BASELINE.outOfStockCount + (currentOut - INITIAL_STATS.out)
+      INVENTORY_BASELINE.jumlah_stok_habis + (currentOut - INITIAL_STATS.out)
     );
     const optimal = Math.max(0, totalSku - lowStock - outOfStock);
     const newItemsThisMonth = Math.max(
       0,
-      INVENTORY_BASELINE.newItemsThisMonth + Math.max(0, deltaCount)
+      INVENTORY_BASELINE.item_baru_bulan_ini + Math.max(0, deltaCount)
     );
 
     return {
@@ -170,25 +176,31 @@ export function InventoryPage({
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((item) => {
-      if (selectedCategory !== "Semua" && item.category !== selectedCategory) {
+      if (
+        selectedCategoryId !== "semua" &&
+        String(item.kategori_id) !== selectedCategoryId
+      ) {
         return false;
       }
       if (externalStockFilter !== "Semua") {
-        const status = getStockStatus(item.stock);
+        const status = getStockStatus(item.stok);
         if (status !== externalStockFilter) return false;
       }
       if (!q) return true;
       return (
-        item.name.toLowerCase().includes(q) ||
+        item.nama_produk.toLowerCase().includes(q) ||
         item.sku.toLowerCase().includes(q) ||
-        item.brand.toLowerCase().includes(q) ||
+        item.merek.toLowerCase().includes(q) ||
         item.model.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
+        item.nama_kategori.toLowerCase().includes(q)
       );
     });
-  }, [products, searchQuery, selectedCategory, externalStockFilter]);
+  }, [products, searchQuery, selectedCategoryId, externalStockFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / rowsPerPage));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredProducts.length / rowsPerPage)
+  );
   const safePage = Math.min(currentPage, totalPages);
 
   const paginatedItems = useMemo(() => {
@@ -223,7 +235,7 @@ export function InventoryPage({
         "Sinkronisasi Inventaris Selesai",
         "Data stok Gudang Sentral & Terminal MM-01 telah diperbarui."
       );
-    }, 550);
+    }, 500);
   };
 
   const handleExportCsv = () => {
@@ -243,27 +255,29 @@ export function InventoryPage({
     onImportProducts([
       {
         sku: `SKU-TV-65LG-${Math.floor(10 + Math.random() * 89)}`,
-        name: "LG OLED Evo 65 Inch 4K Smart TV",
-        brand: "LG Electronics",
+        nama_produk: "LG OLED Evo 65 Inch 4K Smart TV",
+        merek: "LG Electronics",
         model: "Model OLED65C4PSA",
-        category: "Televisi",
-        purchasePrice: 18900000,
-        sellingPrice: 22499000,
-        stock: 5,
-        image: "/products/lg-tv.jpg",
-        warranty: "2 Tahun Resmi LG",
+        kategori_id: 1,
+        harga_beli: 18900000,
+        harga: 22499000,
+        stok: 5,
+        gambar_produk: "/products/lg-tv.jpg",
+        garansi: "2 Tahun Resmi LG",
+        deskripsi: "Panel OLED Evo 4K dengan kontras sempurna dan Dolby Vision.",
       },
       {
         sku: `SKU-SA-DISP-${Math.floor(10 + Math.random() * 89)}`,
-        name: "Miyako Dispenser Galon Bawah Hot & Cold",
-        brand: "Miyako",
+        nama_produk: "Miyako Dispenser Galon Bawah Hot & Cold",
+        merek: "Miyako",
         model: "WDP-300",
-        category: "Small Appliances",
-        purchasePrice: 680000,
-        sellingPrice: 890000,
-        stock: 12,
-        image: "/products/rice-cooker.svg",
-        warranty: "1 Tahun Resmi Miyako",
+        kategori_id: 6,
+        harga_beli: 680000,
+        harga: 890000,
+        stok: 12,
+        gambar_produk: "/products/rice-cooker.svg",
+        garansi: "1 Tahun Resmi Miyako",
+        deskripsi: "Dispenser galon bawah praktis dengan tangki stainless steel.",
       },
     ]);
   };
@@ -283,8 +297,15 @@ export function InventoryPage({
         optimalCount={kpi.optimal}
         lastSyncLabel={lastSyncLabel}
         isSyncing={isSyncing}
+        canManage={canManage}
         onSync={handleSync}
       />
+
+      {!canManage && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-[12.5px] font-medium text-[#0A2558]">
+          Anda masuk sebagai <strong>Kasir</strong>. Halaman ini menampilkan stok secara <em>read-only</em> (penambahan, edit, dan penghapusan produk hanya tersedia untuk <strong>Admin</strong>).
+        </div>
+      )}
 
       {/* 4 KPI Cards */}
       <StatCards
@@ -308,9 +329,10 @@ export function InventoryPage({
           setSearchQuery(val);
           setCurrentPage(1);
         }}
-        selectedCategory={selectedCategory}
-        onCategoryChange={(cat) => {
-          setSelectedCategory(cat);
+        categories={categories}
+        selectedCategoryId={selectedCategoryId}
+        onCategoryChange={(catId) => {
+          setSelectedCategoryId(catId);
           setCurrentPage(1);
         }}
         selectedStockStatus={externalStockFilter}
@@ -323,6 +345,7 @@ export function InventoryPage({
           setBarcodeMode((prev) => !prev);
           searchInputRef.current?.focus();
         }}
+        canManage={canManage}
         selectedCount={selectedIds.length}
         onBulkDelete={() =>
           setDeleteTarget({
@@ -344,7 +367,9 @@ export function InventoryPage({
       <DataTable
         items={paginatedItems}
         totalCatalogCount={
-          searchQuery || selectedCategory !== "Semua" || externalStockFilter !== "Semua"
+          searchQuery ||
+          selectedCategoryId !== "semua" ||
+          externalStockFilter !== "Semua"
             ? filteredProducts.length
             : kpi.totalSku
         }
@@ -353,6 +378,7 @@ export function InventoryPage({
         rowsPerPage={rowsPerPage}
         totalPages={totalPages}
         selectedIds={selectedIds}
+        canManage={canManage}
         onToggleSelect={handleToggleSelect}
         onToggleSelectAllPage={handleToggleSelectAllPage}
         onPageChange={(page) => setCurrentPage(page)}
@@ -365,11 +391,11 @@ export function InventoryPage({
           setFormOpen(true);
         }}
         onDelete={(item) =>
-          setDeleteTarget({ ids: [item.id], label: item.name })
+          setDeleteTarget({ ids: [item.id], label: item.nama_produk })
         }
         onResetFilters={() => {
           setSearchQuery("");
-          setSelectedCategory("Semua");
+          setSelectedCategoryId("semua");
           onChangeExternalStockFilter("Semua");
           setCurrentPage(1);
         }}
@@ -381,20 +407,22 @@ export function InventoryPage({
         onOpenLogs={() => setInfoModalMode("logs")}
       />
 
-      {/* Add / Edit Modal */}
-      <ModalForm
-        open={formOpen}
-        editingProduct={editingProduct}
-        existingSkus={products.map((p) => p.sku)}
-        onSave={(data, editingId) => {
-          if (editingId) {
-            onUpdateProduct(editingId, data);
-          } else {
-            onAddProduct(data);
-          }
-        }}
-        onClose={() => setFormOpen(false)}
-      />
+      {/* Add / Edit Modal (Admin only) */}
+      {canManage && (
+        <ModalForm
+          open={formOpen}
+          editingProduct={editingProduct}
+          categories={categories}
+          existingSkus={products.map((p) => p.sku)}
+          onSave={(data, editingId) => {
+            if (editingId) {
+              return onUpdateProduct(editingId, data);
+            }
+            return onAddProduct(data);
+          }}
+          onClose={() => setFormOpen(false)}
+        />
+      )}
 
       {/* Delete Confirmation */}
       <DeleteConfirmModal
@@ -415,6 +443,7 @@ export function InventoryPage({
       {/* Import Modal */}
       <ImportExcelModal
         open={importModalOpen}
+        categories={categories}
         onImportSampleBatch={handleImportSampleBatch}
         onImportCsvRows={onImportProducts}
         onClose={() => setImportModalOpen(false)}

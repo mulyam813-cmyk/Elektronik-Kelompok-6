@@ -1,93 +1,141 @@
+// =============================================================================
+// STANDAR TIPE DATA (snake_case) — SIAP DISAMBUNG KE DATABASE (MySQL / Laravel / Node.js)
+// Seluruh nama properti di sini dibuat sama persis dengan atribut `name` pada form
+// dan rekomendasi nama kolom pada tabel database (lihat PANDUAN_DATABASE.md).
+// =============================================================================
+
 export type NavMenuId =
   | "dashboard"
   | "inventory"
   | "checkout"
   | "history"
-  | "settings";
+  | "settings"
+  | "profile";
 
-export type InventoryCategory =
-  | "Televisi"
-  | "AC"
-  | "Kulkas"
-  | "Mesin Cuci"
-  | "Audio"
-  | "Small Appliances";
+export type UserRole = "admin" | "kasir" | "pembeli";
 
 export type StockStatus = "Aman" | "Menipis" | "Habis";
 
-export interface InventoryProduct {
-  id: string;
-  sku: string;
-  name: string;
-  brand: string;
-  model: string;
-  category: InventoryCategory | string;
-  purchasePrice: number;
-  sellingPrice: number;
-  stock: number;
-  image: string;
-  warranty?: string;
-}
-
-export interface PosCartItem {
-  productId: string;
-  sku: string;
-  name: string;
-  brand: string;
-  price: number;
-  qty: number;
-}
-
-export interface CustomerProfile {
-  id: string;
-  name: string;
-  phone?: string;
-  tier: "Walk-in" | "Silver Member" | "Gold Member" | "Corporate";
-  defaultPromoId?: string;
-}
-
-export interface PromoItem {
-  id: string;
-  label: string;
-  shortLabel: string;
-  amount: number;
-  description: string;
-}
-
 export type PaymentMethodType = "Tunai" | "QRIS" | "Debit/Kredit";
 
-export interface SalesTransaction {
-  id: string;
-  invoiceNo: string;
-  customerName: string;
-  customerTier: string;
-  items: Array<{
-    productId: string;
-    sku: string;
-    name: string;
-    price: number;
-    qty: number;
-  }>;
-  subtotal: number;
-  discount: number;
-  tax: number;
-  total: number;
-  paymentMethod: PaymentMethodType;
-  amountPaid: number;
-  change: number;
-  cashierName: string;
-  completedAt: string;
+// Tabel: kategori
+export interface Kategori {
+  id: number;
+  nama_kategori: string;
 }
 
-export interface StockActivityLog {
+// Tabel: produk
+export interface Produk {
   id: string;
-  timestamp: string;
   sku: string;
-  productName: string;
-  action: string;
+  nama_produk: string;
+  merek: string;
+  model: string;
+  kategori_id: number;
+  nama_kategori: string;
+  harga_beli: number;
+  harga: number;
+  stok: number;
+  gambar_produk: string;
+  garansi: string;
+  deskripsi?: string;
+}
+
+// Tabel: users
+export interface UserAccount {
+  id: string;
+  username: string;
+  nama_lengkap: string;
+  email: string;
+  password: string;
+  no_hp: string;
+  alamat: string;
+  foto_profil: string;
+  role: UserRole;
+  created_at: string;
+}
+
+// Data keranjang belanja (disimpan di localStorage / session)
+export interface ItemKeranjang {
+  produk_id: string;
+  sku: string;
+  nama_produk: string;
+  merek: string;
+  harga: number;
+  qty: number;
+  gambar_produk?: string;
+}
+
+// Tabel: pelanggan
+export interface Pelanggan {
+  id: string;
+  nama_pelanggan: string;
+  no_hp?: string;
+  tier: "Walk-in" | "Silver Member" | "Gold Member" | "Corporate";
+  promo_default_id?: string;
+}
+
+// Tabel: promo
+export interface Promo {
+  id: string;
+  nama_promo: string;
+  label_singkat: string;
+  nominal_diskon: number;
+  deskripsi: string;
+}
+
+// Tabel: detail_transaksi
+export interface DetailTransaksi {
+  produk_id: string;
+  sku: string;
+  nama_produk: string;
+  harga: number;
+  qty: number;
+  subtotal: number;
+}
+
+// Tabel: transaksi
+export interface Transaksi {
+  id: string;
+  no_invoice: string;
+  user_id: string;
+  nama_kasir: string;
+  pelanggan_id: string;
+  nama_pelanggan: string;
+  tier_pelanggan: string;
+  alamat_pengiriman?: string;
+  items: DetailTransaksi[];
+  subtotal: number;
+  diskon: number;
+  pajak: number;
+  total_bayar: number;
+  metode_pembayaran: PaymentMethodType;
+  jumlah_bayar: number;
+  kembalian: number;
+  status_transaksi: "Selesai" | "Diproses";
+  tanggal_transaksi: string;
+}
+
+// Tabel: log_stok
+export interface LogStok {
+  id: string;
+  waktu: string;
+  sku: string;
+  nama_produk: string;
+  aksi: string;
   detail: string;
-  actor: string;
-  type: "add" | "edit" | "delete" | "sale" | "restock" | "alert";
+  pelaku: string;
+  tipe: "add" | "edit" | "delete" | "sale" | "restock" | "alert";
+}
+
+// Tabel: pengaturan_toko
+export interface PengaturanToko {
+  nama_toko: string;
+  nama_cabang: string;
+  kode_terminal: string;
+  tarif_ppn: number;
+  alamat_toko: string;
+  no_telp_toko: string;
 }
 
 export interface AppToast {
@@ -96,3 +144,11 @@ export interface AppToast {
   title: string;
   description?: string;
 }
+
+// Alias nama lama (untuk menjaga kompatibilitas jika masih direferensikan)
+export type InventoryProduct = Produk;
+export type PosCartItem = ItemKeranjang;
+export type CustomerProfile = Pelanggan;
+export type PromoItem = Promo;
+export type SalesTransaction = Transaksi;
+export type StockActivityLog = LogStok;

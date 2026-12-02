@@ -12,7 +12,8 @@ import {
   CheckCircle2,
   FileSpreadsheet,
 } from "lucide-react";
-import type { InventoryProduct, StockActivityLog } from "@/types/inventory";
+import { DEFAULT_PRODUCT_IMAGE } from "@/data/mockData";
+import type { Kategori, LogStok, Produk } from "@/types/inventory";
 import { formatRupiah } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 
@@ -85,13 +86,15 @@ export function DeleteConfirmModal({
 
 interface ImportModalProps {
   open: boolean;
+  categories: Kategori[];
   onImportSampleBatch: () => void;
-  onImportCsvRows: (rows: Array<Omit<InventoryProduct, "id">>) => void;
+  onImportCsvRows: (rows: Array<Omit<Produk, "id" | "nama_kategori">>) => void;
   onClose: () => void;
 }
 
 export function ImportExcelModal({
   open,
+  categories,
   onImportSampleBatch,
   onImportCsvRows,
   onClose,
@@ -120,21 +123,25 @@ export function ImportExcelModal({
       return;
     }
 
-    const parsed: Array<Omit<InventoryProduct, "id">> = [];
+    const parsed: Array<Omit<Produk, "id" | "nama_kategori">> = [];
     for (let i = 1; i < lines.length; i += 1) {
       const cols = lines[i].split(",").map((c) => c.replace(/^"|"$/g, "").trim());
       if (cols.length >= 9) {
+        const matchedCat = categories.find(
+          (c) => c.nama_kategori.toLowerCase() === (cols[4] || "").toLowerCase()
+        );
         parsed.push({
           sku: cols[0] || `SKU-IMP-${i}`,
-          name: cols[1] || "Produk Impor",
-          brand: cols[2] || "Umum",
+          nama_produk: cols[1] || "Produk Impor",
+          merek: cols[2] || "Umum",
           model: cols[3] || "Standar",
-          category: cols[4] || "Small Appliances",
-          purchasePrice: Number(cols[5]) || 500000,
-          sellingPrice: Number(cols[6]) || 650000,
-          stock: Number(cols[8]) || 5,
-          image: "/products/lg-tv.jpg",
-          warranty: "1 Tahun Garansi Resmi",
+          kategori_id: matchedCat ? matchedCat.id : 6,
+          harga_beli: Math.max(0, Number(cols[5]) || 500000),
+          harga: Math.max(0, Number(cols[6]) || 650000),
+          stok: Math.max(0, Math.floor(Number(cols[8]) || 5)),
+          gambar_produk: DEFAULT_PRODUCT_IMAGE,
+          garansi: "1 Tahun Garansi Resmi",
+          deskripsi: "Produk hasil impor CSV.",
         });
       }
     }
@@ -161,7 +168,7 @@ export function ImportExcelModal({
             </div>
             <div>
               <h3 className="text-[15.5px] font-bold text-[#0A2558]">
-                Import Data Inventaris (CSV / Excel)
+                Import Data Inventaris (CSV)
               </h3>
               <p className="text-[12px] text-slate-500">
                 Unggah berkas CSV hasil export atau gunakan batch sampel gudang
@@ -187,6 +194,7 @@ export function ImportExcelModal({
               Kompatibel langsung dengan template tombol Export CSV Mega Mulya
             </p>
             <input
+              name="file_import_csv"
               type="file"
               accept=".csv,.xlsx,.xls"
               onChange={handleFileChange}
@@ -227,7 +235,7 @@ export function ImportExcelModal({
 
 interface PrintLabelModalProps {
   open: boolean;
-  products: InventoryProduct[];
+  products: Produk[];
   onClose: () => void;
   onPrintDone: () => void;
 }
@@ -280,10 +288,10 @@ export function PrintLabelModal({
             >
               <div className="flex items-center justify-between text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                 <span>MEGA MULYA ELEKTRONIK</span>
-                <span>{item.category}</span>
+                <span>{item.nama_kategori}</span>
               </div>
               <p className="mt-1 truncate text-[13px] font-bold text-[#0A2558]">
-                {item.name}
+                {item.nama_produk}
               </p>
               <div className="mt-2 flex items-end justify-between">
                 <div>
@@ -303,7 +311,7 @@ export function PrintLabelModal({
                   </p>
                 </div>
                 <p className="font-mono text-[15px] font-extrabold text-[#0A2558]">
-                  {formatRupiah(item.sellingPrice)}
+                  {formatRupiah(item.harga)}
                 </p>
               </div>
             </div>
@@ -337,11 +345,15 @@ export function PrintLabelModal({
 
 interface InfoDrawerModalProps {
   mode: "guide" | "logs" | null;
-  logs: StockActivityLog[];
+  logs: LogStok[];
   onClose: () => void;
 }
 
-export function InventoryInfoModal({ mode, logs, onClose }: InfoDrawerModalProps) {
+export function InventoryInfoModal({
+  mode,
+  logs,
+  onClose,
+}: InfoDrawerModalProps) {
   if (!mode) return null;
 
   return (
@@ -428,9 +440,9 @@ export function InventoryInfoModal({ mode, logs, onClose }: InfoDrawerModalProps
                     <span
                       className={cn(
                         "mt-1 h-2.5 w-2.5 shrink-0 rounded-full",
-                        log.type === "alert" || log.type === "delete"
+                        log.tipe === "alert" || log.tipe === "delete"
                           ? "bg-rose-500"
-                          : log.type === "sale"
+                          : log.tipe === "sale"
                           ? "bg-blue-600"
                           : "bg-emerald-500"
                       )}
@@ -441,11 +453,11 @@ export function InventoryInfoModal({ mode, logs, onClose }: InfoDrawerModalProps
                           {log.sku}
                         </span>
                         <span className="text-[13px] font-bold text-[#0A2558]">
-                          {log.action}
+                          {log.aksi}
                         </span>
                       </div>
                       <p className="mt-0.5 text-[12px] font-medium text-slate-700">
-                        {log.productName}
+                        {log.nama_produk}
                       </p>
                       <p className="mt-0.5 text-[11.5px] text-slate-500">
                         {log.detail}
@@ -454,10 +466,10 @@ export function InventoryInfoModal({ mode, logs, onClose }: InfoDrawerModalProps
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="font-mono text-[11px] font-semibold text-slate-500">
-                      {log.timestamp}
+                      {log.waktu}
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-400">
-                      {log.actor}
+                      {log.pelaku}
                     </p>
                   </div>
                 </div>
