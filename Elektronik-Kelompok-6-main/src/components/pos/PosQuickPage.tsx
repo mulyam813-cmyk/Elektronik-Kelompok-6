@@ -47,7 +47,7 @@ interface PosQuickPageProps {
   onRemoveFromCart: (produkId: string) => void;
   onClearCart: () => void;
   onGoToCheckout: () => void;
-  onQuickCompleteCashSale: (jumlahBayar: number) => Transaksi | null;
+  onQuickCompleteCashSale: (jumlahBayar: number) => Promise<Transaksi | null>;
 }
 
 function SafeProductImg({ src, alt }: { src: string; alt: string }) {
@@ -539,10 +539,10 @@ export function PosQuickPage({
                     disabled={
                       cart.length === 0 || (numericCash > 0 && change < 0)
                     }
-                    onClick={() => {
+                    onClick={async () => {
                       const paid =
                         numericCash >= grandTotal ? numericCash : grandTotal;
-                      const trx = onQuickCompleteCashSale(paid);
+                      const trx = await onQuickCompleteCashSale(paid);
                       if (trx) {
                         setCashInput("");
                         setReceiptTrx(trx);

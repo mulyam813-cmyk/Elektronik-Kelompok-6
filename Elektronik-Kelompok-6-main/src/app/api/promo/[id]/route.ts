@@ -1,0 +1,22 @@
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  if (id === "promo-none") {
+    return NextResponse.json(
+      { error: "Opsi Tanpa Promo default tidak boleh dihapus." },
+      { status: 400 }
+    );
+  }
+
+  const { error } = await supabase.from("promo").delete().eq("id", id);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true });
+}

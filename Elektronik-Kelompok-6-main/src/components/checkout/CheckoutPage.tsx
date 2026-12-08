@@ -42,7 +42,7 @@ interface CheckoutPageProps {
     metodePembayaran: PaymentMethodType,
     jumlahBayar: number,
     alamatPengiriman?: string
-  ) => Transaksi | null;
+  ) => Promise<Transaksi | null>;
 }
 
 export function CheckoutPage({
@@ -96,7 +96,9 @@ export function CheckoutPage({
   const cashInsufficient =
     paymentMethod === "Tunai" && parsedCash > 0 && parsedCash < grandTotal;
 
-  const handleConfirm = () => {
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  const handleConfirm = async () => {
     setFormError(null);
     if (isPembeli && !alamatPengiriman.trim()) {
       setFormError("Alamat pengiriman wajib diisi sebelum menyelesaikan pesanan.");
@@ -107,11 +109,13 @@ export function CheckoutPage({
       return;
     }
 
-    const trx = onCompleteTransaction(
+    setIsProcessing(true);
+    const trx = await onCompleteTransaction(
       paymentMethod,
       effectivePaid,
       isPembeli ? alamatPengiriman.trim() : undefined
     );
+    setIsProcessing(false);
     if (trx) {
       setCompletedTrx(trx);
       setCashAmount("");
@@ -567,13 +571,15 @@ export function CheckoutPage({
 
               <button
                 type="button"
-                disabled={cashInsufficient}
+                disabled={cashInsufficient || isProcessing}
                 onClick={handleConfirm}
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A2558] px-4 py-3 text-[13.5px] font-bold text-white shadow-sm transition-colors hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>
-                  {isPembeli
+                  {isProcessing
+                    ? "Memproses Transaksi..."
+                    : isPembeli
                     ? "Buat Pesanan Sekarang"
                     : "Selesaikan Transaksi & Potong Stok"}
                 </span>

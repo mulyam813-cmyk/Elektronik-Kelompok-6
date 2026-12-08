@@ -8,25 +8,31 @@ import {
   Printer,
   X,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 import type { Transaksi, UserAccount } from "@/types/inventory";
 import { formatRupiah } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
+import { ConfirmModal } from "@/components/common/ConfirmModal";
 
 interface SalesHistoryPageProps {
   history: Transaksi[];
   currentUser: UserAccount;
+  onDeleteTransaction?: (trx: Transaksi) => Promise<void>;
 }
 
 export function SalesHistoryPage({
   history,
   currentUser,
+  onDeleteTransaction,
 }: SalesHistoryPageProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [methodFilter, setMethodFilter] = useState("Semua");
   const [selectedTrx, setSelectedTrx] = useState<Transaksi | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Transaksi | null>(null);
 
   const isPembeli = currentUser.role === "pembeli";
+  const isAdmin = currentUser.role === "admin";
 
   // Jika Pembeli, hanya tampilkan riwayat transaksi milik akun tersebut
   const scopedHistory = useMemo(() => {
@@ -207,14 +213,26 @@ export function SalesHistoryPage({
                         {formatRupiah(trx.total_bayar)}
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTrx(trx)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11.5px] font-bold text-[#0A2558] hover:bg-blue-50"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          Detail
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTrx(trx)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11.5px] font-bold text-[#0A2558] hover:bg-blue-50"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Detail
+                          </button>
+                          {isAdmin && onDeleteTransaction && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(trx)}
+                              title="Hapus transaksi dari Supabase"
+                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -352,6 +370,18 @@ export function SalesHistoryPage({
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Hapus Riwayat Transaksi?"
+        description={`Yakin ingin menghapus transaksi ${deleteTarget?.no_invoice} secara permanen dari database Supabase?`}
+        confirmLabel="Ya, Hapus"
+        onConfirm={() => {
+          if (deleteTarget && onDeleteTransaction) {
+            void onDeleteTransaction(deleteTarget);
+          }
+        }}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

@@ -25,7 +25,7 @@ export function RegisterForm() {
     text: string;
   } | null>(null);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setStatusMessage(null);
 
@@ -77,31 +77,29 @@ export function RegisterForm() {
     }
 
     setIsSubmitting(true);
+    const hasil = await registerUser({
+      nama_lengkap: namaLengkap,
+      username,
+      email,
+      no_hp: noHp,
+      alamat,
+      role,
+      password,
+    });
+    setIsSubmitting(false);
+
+    if (!hasil.ok) {
+      setStatusMessage({ type: "error", text: hasil.error });
+      return;
+    }
+
+    setStatusMessage({
+      type: "success",
+      text: `Pendaftaran berhasil! Selamat datang, ${hasil.user.nama_lengkap}. Mengarahkan ke aplikasi...`,
+    });
     window.setTimeout(() => {
-      const hasil = registerUser({
-        nama_lengkap: namaLengkap,
-        username,
-        email,
-        no_hp: noHp,
-        alamat,
-        role,
-        password,
-      });
-      setIsSubmitting(false);
-
-      if (!hasil.ok) {
-        setStatusMessage({ type: "error", text: hasil.error });
-        return;
-      }
-
-      setStatusMessage({
-        type: "success",
-        text: `Pendaftaran berhasil! Selamat datang, ${hasil.user.nama_lengkap}. Mengarahkan ke aplikasi...`,
-      });
-      window.setTimeout(() => {
-        router.push("/");
-      }, 500);
-    }, 300);
+      router.push("/");
+    }, 400);
   };
 
   return (

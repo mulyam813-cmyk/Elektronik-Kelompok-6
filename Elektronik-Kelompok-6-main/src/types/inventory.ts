@@ -9,6 +9,7 @@ export type NavMenuId =
   | "inventory"
   | "checkout"
   | "history"
+  | "users"
   | "settings"
   | "profile";
 

@@ -11,6 +11,7 @@ import {
   X,
   Barcode,
   Trash2,
+  Tags,
 } from "lucide-react";
 import type { Kategori } from "@/types/inventory";
 
@@ -29,6 +30,7 @@ interface FilterToolbarProps {
   selectedCount: number;
   onBulkDelete: () => void;
   onClearSelection: () => void;
+  onManageCategories: () => void;
   onImportExcel: () => void;
   onExportCsv: () => void;
   onPrintLabels: () => void;
@@ -50,6 +52,7 @@ export function FilterToolbar({
   selectedCount,
   onBulkDelete,
   onClearSelection,
+  onManageCategories,
   onImportExcel,
   onExportCsv,
   onPrintLabels,
@@ -116,6 +119,17 @@ export function FilterToolbar({
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
+            <button
+              type="button"
+              onClick={onManageCategories}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[12.5px] font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <Tags className="h-3.5 w-3.5 text-slate-500" />
+              <span>Kategori</span>
+            </button>
+          )}
+
           {canManage && (
             <button
               type="button"

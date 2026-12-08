@@ -8,6 +8,8 @@ import {
   ReceiptText,
   BarChart3,
   UserCircle2,
+  Users,
+  ArrowRightLeft,
   LogOut,
   X,
   ShoppingBag,
@@ -20,6 +22,7 @@ interface SidebarProps {
   userRole: UserRole;
   storeName: string;
   onSelectMenu: (menu: NavMenuId) => void;
+  onOpenSwitchAccount: () => void;
   onLogoutClick: () => void;
   cartCount?: number;
   mobileOpen?: boolean;
@@ -31,6 +34,7 @@ export function Sidebar({
   userRole,
   storeName,
   onSelectMenu,
+  onOpenSwitchAccount,
   onLogoutClick,
   cartCount = 0,
   mobileOpen = false,
@@ -61,6 +65,7 @@ export function Sidebar({
           { id: "inventory", label: "Inventory / Kelola Barang", icon: Package },
           { id: "checkout", label: "Transaksi & Checkout", icon: ShoppingCart },
           { id: "history", label: "Riwayat Penjualan", icon: ReceiptText },
+          { id: "users", label: "Kelola Akun", icon: Users },
           { id: "settings", label: "Pengaturan & Laporan", icon: BarChart3 },
           { id: "profile", label: "Profil Akun", icon: UserCircle2 },
         ];
@@ -169,6 +174,18 @@ export function Sidebar({
             V.2.4-RETAIL-PRO
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            onCloseMobile?.();
+            onOpenSwitchAccount();
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[12.5px] font-semibold text-[#0A2558] transition-colors hover:bg-blue-100"
+        >
+          <ArrowRightLeft className="h-4 w-4" strokeWidth={2.1} />
+          <span>Ganti Akun</span>
+        </button>
 
         <button
           type="button"

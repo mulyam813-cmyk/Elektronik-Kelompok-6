@@ -18,8 +18,8 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     role: "admin",
     label: "Admin",
-    username: "admin_mega",
-    password: "password123",
+    username: "admin",
+    password: "admin123",
   },
   {
     role: "kasir",
@@ -62,7 +62,7 @@ export function LoginForm() {
     });
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setStatusMessage(null);
 
@@ -76,33 +76,31 @@ export function LoginForm() {
 
     setIsSubmitting(true);
 
-    window.setTimeout(() => {
-      const hasil = loginUser(username, password);
-      setIsSubmitting(false);
+    const hasil = await loginUser(username, password, rememberMe);
+    setIsSubmitting(false);
 
-      if (!hasil.ok) {
-        setStatusMessage({
-          type: "error",
-          text: hasil.error,
-        });
-        return;
-      }
-
-      const labelRole =
-        hasil.user.role === "admin"
-          ? "Admin"
-          : hasil.user.role === "kasir"
-          ? "Kasir"
-          : "Pembeli";
-
+    if (!hasil.ok) {
       setStatusMessage({
-        type: "success",
-        text: `Berhasil masuk sebagai ${hasil.user.nama_lengkap} (${labelRole}). Mengarahkan ke sistem...`,
+        type: "error",
+        text: hasil.error,
       });
-      window.setTimeout(() => {
-        router.push("/");
-      }, 450);
-    }, 300);
+      return;
+    }
+
+    const labelRole =
+      hasil.user.role === "admin"
+        ? "Admin"
+        : hasil.user.role === "kasir"
+        ? "Kasir"
+        : "Pembeli";
+
+    setStatusMessage({
+      type: "success",
+      text: `Berhasil masuk sebagai ${hasil.user.nama_lengkap} (${labelRole}). Mengarahkan ke sistem...`,
+    });
+    window.setTimeout(() => {
+      router.push("/");
+    }, 350);
   };
 
   return (

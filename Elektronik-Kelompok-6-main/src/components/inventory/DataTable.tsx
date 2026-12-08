@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import {
   Pencil,
   Trash2,
+  PackagePlus,
   ChevronLeft,
   ChevronRight,
   SearchX,
@@ -31,6 +32,7 @@ interface DataTableProps {
   onToggleSelectAllPage: (pageIds: string[]) => void;
   onPageChange: (page: number) => void;
   onRowsPerPageChange: (rows: number) => void;
+  onRestock: (item: Produk) => void;
   onEdit: (item: Produk) => void;
   onDelete: (item: Produk) => void;
   onResetFilters: () => void;
@@ -69,6 +71,7 @@ export function DataTable({
   onToggleSelectAllPage,
   onPageChange,
   onRowsPerPageChange,
+  onRestock,
   onEdit,
   onDelete,
   onResetFilters,
@@ -248,6 +251,15 @@ export function DataTable({
                     {canManage && (
                       <td className="px-4 py-3.5 text-right">
                         <div className="inline-flex items-center justify-end gap-1 opacity-85 transition-opacity group-hover:opacity-100">
+                          <button
+                            type="button"
+                            onClick={() => onRestock(item)}
+                            title="Restok cepat (+ stok)"
+                            aria-label={`Restok ${item.nama_produk}`}
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 transition-colors hover:bg-emerald-100"
+                          >
+                            <PackagePlus className="h-3.5 w-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => onEdit(item)}

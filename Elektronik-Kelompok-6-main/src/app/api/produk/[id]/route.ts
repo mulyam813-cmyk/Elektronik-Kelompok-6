@@ -1,0 +1,91 @@
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+
+interface ProdukJoinRow {
+  id: string;
+  sku: string;
+  nama_produk: string;
+  merek: string;
+  model: string;
+  kategori_id: number;
+  harga_beli: number;
+  harga: number;
+  stok: number;
+  gambar_produk: string;
+  garansi: string;
+  deskripsi?: string;
+  kategori?: { nama_kategori: string } | Array<{ nama_kategori: string }> | null;
+}
+
+function formatProdukRow(row: ProdukJoinRow) {
+  const kat = Array.isArray(row.kategori) ? row.kategori[0] : row.kategori;
+  return {
+    id: row.id,
+    sku: row.sku,
+    nama_produk: row.nama_produk,
+    merek: row.merek,
+    model: row.model || "Standar",
+    kategori_id: Number(row.kategori_id),
+    nama_kategori: kat?.nama_kategori || "Lainnya",
+    harga_beli: Number(row.harga_beli) || 0,
+    harga: Number(row.harga) || 0,
+    stok: Number(row.stok) || 0,
+    gambar_produk: row.gambar_produk || "/images/default-product.svg",
+    garansi: row.garansi || "1 Tahun Garansi Resmi",
+    deskripsi: row.deskripsi || "",
+  };
+}
+
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const body = await request.json();
+  const cleanSku = String(body.sku || "").trim().toUpperCase();
+
+  const { data, error } = await supabase
+    .from("produk")
+    .update({
+      sku: cleanSku,
+      nama_produk: String(body.nama_produk || "").trim(),
+      merek: String(body.merek || "").trim(),
+      model: String(body.model || "Standar").trim(),
+      kategori_id: Number(body.kategori_id) || 1,
+      harga_beli: Math.max(0, Number(body.harga_beli) || 0),
+      harga: Math.max(0, Number(body.harga) || 0),
+      stok: Math.max(0, Math.floor(Number(body.stok) || 0)),
+      gambar_produk: body.gambar_produk || "/images/default-product.svg",
+      garansi: String(body.garansi || "1 Tahun Garansi Resmi").trim(),
+      deskripsi: String(body.deskripsi || "").trim(),
+    })
+    .eq("id", id)
+    .select(
+      "id, sku, nama_produk, merek, model, kategori_id, harga_beli, harga, stok, gambar_produk, garansi, deskripsi, kategori(nama_kategori)"
+    )
+    .single();
+
+  if (error) {
+    const msg =
+      error.code === "23505"
+        ? `SKU "${cleanSku}" sudah digunakan oleh produk lain.`
+        : error.message;
+    return NextResponse.json({ error: msg }, { status: 400 });
+  }
+
+  return NextResponse.json(formatProdukRow(data as unknown as ProdukJoinRow));
+}
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const { error } = await supabase.from("produk").delete().eq("id", id);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true });
+}

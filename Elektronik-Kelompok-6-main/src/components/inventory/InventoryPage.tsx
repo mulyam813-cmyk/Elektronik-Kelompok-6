@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
-import { INITIAL_PRODUCTS, INVENTORY_BASELINE } from "@/data/mockData";
+import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
+import { X, PackagePlus, Tags, Trash2, Plus } from "lucide-react";
 import type { Kategori, LogStok, Produk } from "@/types/inventory";
 import { exportInventoryToCsv, getStockStatus } from "@/utils/formatters";
 import { InventoryHeader } from "./InventoryHeader";
@@ -26,38 +26,25 @@ interface InventoryPageProps {
   onChangeExternalStockFilter: (
     val: "Semua" | "Aman" | "Menipis" | "Habis"
   ) => void;
-  onAddProduct: (data: Omit<Produk, "id" | "nama_kategori">) => boolean;
+  onAddProduct: (
+    data: Omit<Produk, "id" | "nama_kategori">
+  ) => Promise<boolean>;
   onUpdateProduct: (
     id: string,
     data: Omit<Produk, "id" | "nama_kategori">
-  ) => boolean;
+  ) => Promise<boolean>;
+  onRestockProduct: (product: Produk, jumlahTambah: number) => Promise<boolean>;
   onDeleteProducts: (ids: string[]) => void;
   onImportProducts: (rows: Array<Omit<Produk, "id" | "nama_kategori">>) => void;
+  onAddCategory: (namaKategori: string) => Promise<boolean>;
+  onDeleteCategory: (id: number, namaKategori: string) => Promise<void>;
+  onRefreshData?: () => Promise<void>;
   onNotify: (
     type: "success" | "info" | "warning" | "error",
     title: string,
     description?: string
   ) => void;
 }
-
-const INITIAL_STATS = (() => {
-  const initialValue = (INITIAL_PRODUCTS as Produk[]).reduce(
-    (sum, p) => sum + p.harga_beli * p.stok,
-    0
-  );
-  const initialLow = (INITIAL_PRODUCTS as Produk[]).filter(
-    (p) => getStockStatus(p.stok) === "Menipis"
-  ).length;
-  const initialOut = (INITIAL_PRODUCTS as Produk[]).filter(
-    (p) => getStockStatus(p.stok) === "Habis"
-  ).length;
-  return {
-    count: INITIAL_PRODUCTS.length,
-    value: initialValue,
-    low: initialLow,
-    out: initialOut,
-  };
-})();
 
 export function InventoryPage({
   products,
@@ -68,8 +55,12 @@ export function InventoryPage({
   onChangeExternalStockFilter,
   onAddProduct,
   onUpdateProduct,
+  onRestockProduct,
   onDeleteProducts,
   onImportProducts,
+  onAddCategory,
+  onDeleteCategory,
+  onRefreshData,
   onNotify,
 }: InventoryPageProps) {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -88,6 +79,14 @@ export function InventoryPage({
   // Modals
   const [formOpen, setFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Produk | null>(null);
+  const [restockTarget, setRestockTarget] = useState<Produk | null>(null);
+  const [restockQty, setRestockQty] = useState("5");
+  const [isRestocking, setIsRestocking] = useState(false);
+
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+
   const [deleteTarget, setDeleteTarget] = useState<{
     ids: string[];
     label: string;
@@ -125,42 +124,20 @@ export function InventoryPage({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onNotify]);
 
-  // Live KPI computation anchored to baseline metrics
+  // Live KPI computation 100% langsung dari data Supabase `produk`
   const kpi = useMemo(() => {
-    const currentValue = products.reduce(
+    const totalSku = products.length;
+    const totalValue = products.reduce(
       (sum, p) => sum + p.harga_beli * p.stok,
       0
     );
-    const currentLow = products.filter(
+    const lowStock = products.filter(
       (p) => getStockStatus(p.stok) === "Menipis"
     ).length;
-    const currentOut = products.filter(
+    const outOfStock = products.filter(
       (p) => getStockStatus(p.stok) === "Habis"
     ).length;
-
-    const deltaCount = products.length - INITIAL_STATS.count;
-    const totalSku = Math.max(
-      products.length,
-      INVENTORY_BASELINE.total_sku + deltaCount
-    );
-    const totalValue = Math.max(
-      0,
-      INVENTORY_BASELINE.total_nilai_inventaris +
-        (currentValue - INITIAL_STATS.value)
-    );
-    const lowStock = Math.max(
-      0,
-      INVENTORY_BASELINE.jumlah_stok_menipis + (currentLow - INITIAL_STATS.low)
-    );
-    const outOfStock = Math.max(
-      0,
-      INVENTORY_BASELINE.jumlah_stok_habis + (currentOut - INITIAL_STATS.out)
-    );
     const optimal = Math.max(0, totalSku - lowStock - outOfStock);
-    const newItemsThisMonth = Math.max(
-      0,
-      INVENTORY_BASELINE.item_baru_bulan_ini + Math.max(0, deltaCount)
-    );
 
     return {
       totalSku,
@@ -168,7 +145,7 @@ export function InventoryPage({
       lowStock,
       outOfStock,
       optimal,
-      newItemsThisMonth,
+      newItemsThisMonth: totalSku,
     };
   }, [products]);
 
@@ -224,18 +201,20 @@ export function InventoryPage({
     }
   };
 
-  const handleSync = () => {
+  const handleSync = async () => {
     if (isSyncing) return;
     setIsSyncing(true);
-    window.setTimeout(() => {
-      setIsSyncing(false);
+    try {
+      await onRefreshData?.();
       setLastSyncLabel("Baru Saja");
       onNotify(
         "success",
-        "Sinkronisasi Inventaris Selesai",
-        "Data stok Gudang Sentral & Terminal MM-01 telah diperbarui."
+        "Sinkronisasi Supabase Selesai",
+        "Data stok terbaru dari database Supabase telah dimuat."
       );
-    }, 500);
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   const handleExportCsv = () => {
@@ -258,7 +237,7 @@ export function InventoryPage({
         nama_produk: "LG OLED Evo 65 Inch 4K Smart TV",
         merek: "LG Electronics",
         model: "Model OLED65C4PSA",
-        kategori_id: 1,
+        kategori_id: categories[0]?.id ?? 1,
         harga_beli: 18900000,
         harga: 22499000,
         stok: 5,
@@ -271,7 +250,7 @@ export function InventoryPage({
         nama_produk: "Miyako Dispenser Galon Bawah Hot & Cold",
         merek: "Miyako",
         model: "WDP-300",
-        kategori_id: 6,
+        kategori_id: categories[categories.length - 1]?.id ?? 6,
         harga_beli: 680000,
         harga: 890000,
         stok: 12,
@@ -280,6 +259,34 @@ export function InventoryPage({
         deskripsi: "Dispenser galon bawah praktis dengan tangki stainless steel.",
       },
     ]);
+  };
+
+  const handleRestockSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!restockTarget) return;
+    const qty = Math.floor(Number(restockQty) || 0);
+    if (qty <= 0) {
+      onNotify("error", "Jumlah Tidak Valid", "Jumlah restok harus lebih dari 0.");
+      return;
+    }
+    setIsRestocking(true);
+    const ok = await onRestockProduct(restockTarget, qty);
+    setIsRestocking(false);
+    if (ok) {
+      setRestockTarget(null);
+      setRestockQty("5");
+    }
+  };
+
+  const handleAddCategorySubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) return;
+    setIsSavingCategory(true);
+    const ok = await onAddCategory(newCategoryName.trim());
+    setIsSavingCategory(false);
+    if (ok) {
+      setNewCategoryName("");
+    }
   };
 
   const labelPreviewProducts = useMemo(() => {
@@ -303,7 +310,7 @@ export function InventoryPage({
 
       {!canManage && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-[12.5px] font-medium text-[#0A2558]">
-          Anda masuk sebagai <strong>Kasir</strong>. Halaman ini menampilkan stok secara <em>read-only</em> (penambahan, edit, dan penghapusan produk hanya tersedia untuk <strong>Admin</strong>).
+          Anda masuk sebagai <strong>Kasir</strong>. Halaman ini menampilkan stok secara <em>read-only</em> (penambahan, restok, edit, dan penghapusan produk hanya tersedia untuk <strong>Admin</strong>).
         </div>
       )}
 
@@ -354,6 +361,7 @@ export function InventoryPage({
           })
         }
         onClearSelection={() => setSelectedIds([])}
+        onManageCategories={() => setCategoryModalOpen(true)}
         onImportExcel={() => setImportModalOpen(true)}
         onExportCsv={handleExportCsv}
         onPrintLabels={() => setPrintModalOpen(true)}
@@ -366,13 +374,7 @@ export function InventoryPage({
       {/* Data Table */}
       <DataTable
         items={paginatedItems}
-        totalCatalogCount={
-          searchQuery ||
-          selectedCategoryId !== "semua" ||
-          externalStockFilter !== "Semua"
-            ? filteredProducts.length
-            : kpi.totalSku
-        }
+        totalCatalogCount={products.length}
         totalFilteredCount={filteredProducts.length}
         currentPage={safePage}
         rowsPerPage={rowsPerPage}
@@ -385,6 +387,10 @@ export function InventoryPage({
         onRowsPerPageChange={(rows) => {
           setRowsPerPage(rows);
           setCurrentPage(1);
+        }}
+        onRestock={(item) => {
+          setRestockTarget(item);
+          setRestockQty("5");
         }}
         onEdit={(item) => {
           setEditingProduct(item);
@@ -422,6 +428,180 @@ export function InventoryPage({
           }}
           onClose={() => setFormOpen(false)}
         />
+      )}
+
+      {/* Quick Restock Modal */}
+      {restockTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <PackagePlus className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-bold text-[#0A2558]">
+                    Restok Cepat ke Supabase
+                  </h3>
+                  <p className="text-[11.5px] text-slate-500">
+                    {restockTarget.sku} • Stok saat ini: {restockTarget.stok} unit
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRestockTarget(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRestockSubmit} className="space-y-4 p-5">
+              <p className="text-[13px] font-bold text-[#0A2558]">
+                {restockTarget.nama_produk}
+              </p>
+
+              <div>
+                <label className="mb-1.5 block text-[12px] font-bold text-slate-700">
+                  Jumlah Penambahan Stok (Unit)
+                </label>
+                <input
+                  name="jumlah_tambah"
+                  type="number"
+                  min={1}
+                  value={restockQty}
+                  onChange={(e) => setRestockQty(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-[14px] font-bold text-[#0A2558] focus:border-[#0A2558] focus:bg-white focus:outline-none"
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {[5, 10, 20, 50].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setRestockQty(String(n))}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11.5px] font-bold text-slate-700 hover:border-[#0A2558]"
+                    >
+                      +{n} Unit
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3.5">
+                <button
+                  type="button"
+                  onClick={() => setRestockTarget(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isRestocking}
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-[12.5px] font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {isRestocking ? "Menyimpan..." : "Simpan Restok"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Categories Modal (CRUD Supabase `kategori`) */}
+      {categoryModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#0A2558]">
+                  <Tags className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-bold text-[#0A2558]">
+                    Kelola Kategori Produk (Supabase)
+                  </h3>
+                  <p className="text-[11.5px] text-slate-500">
+                    Tambah atau hapus kategori di tabel <code className="font-mono">kategori</code>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCategoryModalOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <form onSubmit={handleAddCategorySubmit} className="flex gap-2">
+                <input
+                  name="nama_kategori"
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="Contoh: Laptop / Smartphone"
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-[13px] focus:border-[#0A2558] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isSavingCategory || !newCategoryName.trim()}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#0A2558] px-3.5 py-2 text-[12.5px] font-bold text-white hover:bg-blue-900 disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tambah
+                </button>
+              </form>
+
+              <div className="pos-scroll max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
+                {categories.map((cat) => {
+                  const usedCount = products.filter(
+                    (p) => p.kategori_id === cat.id
+                  ).length;
+                  return (
+                    <div
+                      key={cat.id}
+                      className="flex items-center justify-between px-3.5 py-2.5 text-[13px]"
+                    >
+                      <div>
+                        <p className="font-bold text-[#0A2558]">
+                          {cat.nama_kategori}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          ID #{cat.id} • {usedCount} produk
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={usedCount > 0}
+                        title={
+                          usedCount > 0
+                            ? "Tidak bisa dihapus karena masih dipakai produk"
+                            : "Hapus kategori"
+                        }
+                        onClick={() => onDeleteCategory(cat.id, cat.nama_kategori)}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Delete Confirmation */}

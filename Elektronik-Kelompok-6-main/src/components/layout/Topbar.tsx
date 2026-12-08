@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   XCircle,
   CheckCircle2,
+  ArrowRightLeft,
 } from "lucide-react";
 import { DEFAULT_AVATAR_IMAGE } from "@/data/mockData";
 import type { UserAccount } from "@/types/inventory";
@@ -23,6 +24,7 @@ interface TopbarProps {
   outOfStockCount: number;
   onOpenMobileMenu: () => void;
   onOpenProfile: () => void;
+  onOpenSwitchAccount: () => void;
   onNavigateInventoryFilter?: (status: "Menipis" | "Habis") => void;
 }
 
@@ -35,6 +37,7 @@ export function Topbar({
   outOfStockCount,
   onOpenMobileMenu,
   onOpenProfile,
+  onOpenSwitchAccount,
   onNavigateInventoryFilter,
 }: TopbarProps) {
   const [notifOpen, setNotifOpen] = useState(false);
@@ -202,6 +205,17 @@ export function Topbar({
             )}
           </div>
         )}
+
+        {/* Quick Switch Account Button */}
+        <button
+          type="button"
+          onClick={onOpenSwitchAccount}
+          title="Ganti akun aktif dari Supabase"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[12px] font-bold text-[#0A2558] transition-colors hover:border-blue-300 hover:bg-blue-50"
+        >
+          <ArrowRightLeft className="h-3.5 w-3.5" />
+          <span className="hidden md:inline">Ganti Akun</span>
+        </button>
 
         {/* User Profile Button -> Opens Edit Profile */}
         <button

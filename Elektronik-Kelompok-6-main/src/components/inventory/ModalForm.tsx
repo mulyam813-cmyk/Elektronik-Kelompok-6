@@ -10,7 +10,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { DEFAULT_PRODUCT_IMAGE } from "@/data/mockData";
-import { bacaGambarKeBase64 } from "@/services/api";
+import { bacaGambarKeBase64, uploadGambarKeServer } from "@/services/api";
 import type { Kategori, Produk } from "@/types/inventory";
 import {
   calculateMarginPercent,
@@ -26,7 +26,7 @@ interface ModalFormProps {
   onSave: (
     data: Omit<Produk, "id" | "nama_kategori">,
     editingId?: string
-  ) => boolean;
+  ) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -60,14 +60,18 @@ export function ModalForm({
   const [garansi, setGaransi] = useState("1 Tahun Garansi Resmi");
   const [deskripsi, setDeskripsi] = useState("");
   const [gambarProduk, setGambarProduk] = useState<string>(DEFAULT_PRODUCT_IMAGE);
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [isCustomImage, setIsCustomImage] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
     setImgFailed(false);
+    setSelectedImageFile(null);
+    setIsSubmitting(false);
     if (editingProduct) {
       setSku(editingProduct.sku);
       setNamaProduk(editingProduct.nama_produk);
@@ -114,8 +118,7 @@ export function ModalForm({
   const previewStatus = getStockStatus(safeStock);
 
   // Upload gambar produk dari komputer dengan Live Preview
-  // TODO DATABASE: Nanti saat tersambung ke server, kirim `file` asli dengan `FormData`
-  // bukan Base64 di localStorage.
+  // Saat tombol Simpan diklik, file asli dikirim via FormData ke /api/upload -> Supabase Storage
   const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -127,6 +130,7 @@ export function ModalForm({
       return;
     }
 
+    setSelectedImageFile(file);
     setGambarProduk(hasil.dataUrl);
     setIsCustomImage(true);
     setImgFailed(false);
@@ -140,7 +144,7 @@ export function ModalForm({
     }
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -183,7 +187,17 @@ export function ModalForm({
       return;
     }
 
-    const berhasil = onSave(
+    setIsSubmitting(true);
+    let finalImageUrl = gambarProduk || DEFAULT_PRODUCT_IMAGE;
+
+    if (selectedImageFile) {
+      const uploaded = await uploadGambarKeServer(selectedImageFile, "produk");
+      if (uploaded.ok) {
+        finalImageUrl = uploaded.url;
+      }
+    }
+
+    const berhasil = await onSave(
       {
         sku: cleanSku,
         nama_produk: cleanName,
@@ -193,12 +207,13 @@ export function ModalForm({
         harga_beli: numBuy,
         harga: numSell,
         stok: Math.floor(numStock),
-        gambar_produk: gambarProduk || DEFAULT_PRODUCT_IMAGE,
+        gambar_produk: finalImageUrl,
         garansi: garansi.trim() || "1 Tahun Garansi Resmi",
         deskripsi: deskripsi.trim(),
       },
       editingProduct?.id
     );
+    setIsSubmitting(false);
 
     if (berhasil) {
       onClose();
@@ -565,9 +580,14 @@ export function ModalForm({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#0A2558] px-5 py-2 text-[13px] font-bold text-white shadow-sm hover:bg-blue-900"
+              disabled={isSubmitting}
+              className="rounded-xl bg-[#0A2558] px-5 py-2 text-[13px] font-bold text-white shadow-sm hover:bg-blue-900 disabled:opacity-60"
             >
-              {editingProduct ? "Simpan Perubahan" : "Simpan Barang"}
+              {isSubmitting
+                ? "Menyimpan..."
+                : editingProduct
+                ? "Simpan Perubahan"
+                : "Simpan Barang"}
             </button>
           </div>
         </form>

@@ -14,6 +14,7 @@ import {
   bacaGambarKeBase64,
   gantiPasswordUser,
   updateProfilUser,
+  uploadGambarKeServer,
 } from "@/services/api";
 import type { UserAccount } from "@/types/inventory";
 
@@ -40,7 +41,10 @@ export function ProfilePage({
   const [fotoProfil, setFotoProfil] = useState(
     currentUser.foto_profil || DEFAULT_AVATAR_IMAGE
   );
+  const [selectedFotoFile, setSelectedFotoFile] = useState<File | null>(null);
   const [fotoError, setFotoError] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isSavingPassword, setIsSavingPassword] = useState(false);
 
   // State form ganti password
   const [passwordLama, setPasswordLama] = useState("");
@@ -53,10 +57,11 @@ export function ProfilePage({
     setNoHp(currentUser.no_hp);
     setAlamat(currentUser.alamat);
     setFotoProfil(currentUser.foto_profil || DEFAULT_AVATAR_IMAGE);
+    setSelectedFotoFile(null);
     setFotoError(false);
   }, [currentUser]);
 
-  // Upload foto profil dengan live preview (Base64 sementara, nanti FormData ke server)
+  // Upload foto profil dengan live preview (saat disimpan dikirim via FormData ke /api/upload -> Supabase Storage)
   const handleUploadFoto = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -67,16 +72,17 @@ export function ProfilePage({
       return;
     }
 
+    setSelectedFotoFile(file);
     setFotoProfil(hasil.dataUrl);
     setFotoError(false);
     onNotify(
       "info",
       "Pratinjau Foto Diperbarui",
-      'Klik "Simpan Perubahan Profil" agar foto tersimpan permanen.'
+      'Klik "Simpan Perubahan Profil" untuk mengunggah ke Supabase.'
     );
   };
 
-  const handleSaveProfile = (e: FormEvent) => {
+  const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
 
     if (!namaLengkap.trim() || !email.trim() || !noHp.trim() || !alamat.trim()) {
@@ -97,28 +103,46 @@ export function ProfilePage({
       return;
     }
 
-    const hasil = updateProfilUser(currentUser.id, {
+    setIsSavingProfile(true);
+    let finalFotoUrl = fotoProfil || DEFAULT_AVATAR_IMAGE;
+
+    if (selectedFotoFile) {
+      const uploadRes = await uploadGambarKeServer(selectedFotoFile, "avatars");
+      if (uploadRes.ok) {
+        finalFotoUrl = uploadRes.url;
+      } else {
+        onNotify(
+          "warning",
+          "Info Storage Supabase",
+          "Bucket avatars belum tersedia, foto disimpan sementara dalam format fallback."
+        );
+      }
+    }
+
+    const hasil = await updateProfilUser(currentUser.id, {
       nama_lengkap: namaLengkap,
       email,
       no_hp: noHp,
       alamat,
-      foto_profil: fotoProfil || DEFAULT_AVATAR_IMAGE,
+      foto_profil: finalFotoUrl,
     });
+    setIsSavingProfile(false);
 
     if (!hasil.ok) {
       onNotify("error", "Gagal Menyimpan Profil", hasil.error);
       return;
     }
 
+    setSelectedFotoFile(null);
     onUserUpdated(hasil.user);
     onNotify(
       "success",
       "Profil Berhasil Diperbarui",
-      "Perubahan data akun dan foto profil Anda telah disimpan."
+      "Perubahan data akun dan foto profil Anda telah disimpan ke Supabase."
     );
   };
 
-  const handleChangePassword = (e: FormEvent) => {
+  const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
 
     if (!passwordLama || !passwordBaru || !konfirmasiPasswordBaru) {
@@ -148,7 +172,14 @@ export function ProfilePage({
       return;
     }
 
-    const hasil = gantiPasswordUser(currentUser.id, passwordLama, passwordBaru);
+    setIsSavingPassword(true);
+    const hasil = await gantiPasswordUser(
+      currentUser.id,
+      passwordLama,
+      passwordBaru
+    );
+    setIsSavingPassword(false);
+
     if (!hasil.ok) {
       onNotify("error", "Gagal Mengganti Password", hasil.error);
       return;
@@ -374,10 +405,11 @@ export function ProfilePage({
             <div className="mt-4 flex justify-end border-t border-slate-100 pt-4">
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A2558] px-5 py-2.5 text-[12.5px] font-bold text-white shadow-sm hover:bg-blue-900"
+                disabled={isSavingProfile}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A2558] px-5 py-2.5 text-[12.5px] font-bold text-white shadow-sm hover:bg-blue-900 disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
-                Simpan Perubahan Profil
+                {isSavingProfile ? "Menyimpan..." : "Simpan Perubahan Profil"}
               </button>
             </div>
           </form>
@@ -460,10 +492,11 @@ export function ProfilePage({
             <div className="mt-4 flex justify-end border-t border-slate-100 pt-4">
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A2558] bg-white px-5 py-2 text-[12.5px] font-bold text-[#0A2558] transition-colors hover:bg-blue-50"
+                disabled={isSavingPassword}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A2558] bg-white px-5 py-2 text-[12.5px] font-bold text-[#0A2558] transition-colors hover:bg-blue-50 disabled:opacity-60"
               >
                 <KeyRound className="h-4 w-4" />
-                Perbarui Password
+                {isSavingPassword ? "Memperbarui..." : "Perbarui Password"}
               </button>
             </div>
           </form>
