@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { parseJsonBody, requireAuth } from "@/lib/auth";
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   const { data, error } = await supabase
     .from("pelanggan")
     .select("id, nama_pelanggan, no_hp, tier, promo_default_id")
@@ -15,7 +19,18 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json();
+  const auth = await requireAuth(["admin", "kasir"]);
+  if (auth.error) return auth.error;
+
+  const parsed = await parseJsonBody<{
+    nama_pelanggan?: string;
+    no_hp?: string;
+    tier?: string;
+    promo_default_id?: string;
+  }>(request);
+  if (parsed.error) return parsed.error;
+
+  const body = parsed.data;
   const nama_pelanggan = String(body.nama_pelanggan || "").trim();
   const no_hp = String(body.no_hp || "-").trim();
   const tier = String(body.tier || "Silver Member").trim();

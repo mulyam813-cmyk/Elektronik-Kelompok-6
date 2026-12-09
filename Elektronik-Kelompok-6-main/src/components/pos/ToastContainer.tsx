@@ -7,11 +7,11 @@ import {
   XCircle,
   X,
 } from "lucide-react";
-import type { ToastItem } from "@/types/pos";
+import type { AppToast } from "@/types/inventory";
 import { cn } from "@/lib/utils";
 
 interface ToastContainerProps {
-  toasts: ToastItem[];
+  toasts: AppToast[];
   onDismiss: (id: string) => void;
 }
 

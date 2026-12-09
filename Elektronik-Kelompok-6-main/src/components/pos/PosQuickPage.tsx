@@ -13,7 +13,7 @@ import {
   ArrowRight,
   ShieldCheck,
 } from "lucide-react";
-import { DEFAULT_PRODUCT_IMAGE } from "@/data/mockData";
+import { DEFAULT_PRODUCT_IMAGE } from "@/lib/constants";
 import type {
   ItemKeranjang,
   Kategori,

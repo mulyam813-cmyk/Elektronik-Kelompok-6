@@ -121,9 +121,20 @@ CREATE TABLE IF NOT EXISTS pengaturan_toko (
   no_telp_toko VARCHAR(30) DEFAULT ''
 );
 
+-- 10. Tabel Keranjang Belanja (tersimpan per user_id di Supabase)
+CREATE TABLE IF NOT EXISTS keranjang (
+  id BIGSERIAL PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  produk_id TEXT NOT NULL REFERENCES produk(id) ON DELETE CASCADE,
+  qty INT NOT NULL CHECK (qty > 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, produk_id)
+);
+
 -- =============================================================================
 -- IZIN AKSES & NONAKTIFKAN RLS SEMENTARA (AGAR PUBLISHABLE KEY BISA AKSES LANGSUNG)
--- Catatan: Untuk aplikasi produksi skala besar nanti, aktifkan RLS + kebijakan auth.
+-- Catatan: Untuk produksi skala besar, pakai SUPABASE_SERVICE_ROLE_KEY di server
+-- dan aktifkan kembali RLS pada seluruh tabel.
 -- =============================================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated;
@@ -138,6 +149,7 @@ ALTER TABLE transaksi DISABLE ROW LEVEL SECURITY;
 ALTER TABLE detail_transaksi DISABLE ROW LEVEL SECURITY;
 ALTER TABLE log_stok DISABLE ROW LEVEL SECURITY;
 ALTER TABLE pengaturan_toko DISABLE ROW LEVEL SECURITY;
+ALTER TABLE keranjang DISABLE ROW LEVEL SECURITY;
 
 -- =============================================================================
 -- STORAGE BUCKETS UNTUK GAMBAR PRODUK & FOTO PROFIL

@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { parseJsonBody, requireAuth } from "@/lib/auth";
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   const { data, error } = await supabase
     .from("kategori")
     .select("id, nama_kategori")
@@ -15,9 +19,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const nama_kategori = String(body.nama_kategori || "").trim();
+  const auth = await requireAuth(["admin"]);
+  if (auth.error) return auth.error;
 
+  const parsed = await parseJsonBody<{ nama_kategori?: string }>(request);
+  if (parsed.error) return parsed.error;
+
+  const nama_kategori = String(parsed.data.nama_kategori || "").trim();
   if (!nama_kategori) {
     return NextResponse.json(
       { error: "Nama kategori wajib diisi." },
@@ -25,7 +33,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Ambil id terbesar agar aman walaupun sequence BIGSERIAL belum maju dari seed manual
   const { data: maxRow } = await supabase
     .from("kategori")
     .select("id")

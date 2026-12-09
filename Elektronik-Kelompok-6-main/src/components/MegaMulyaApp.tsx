@@ -3,16 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
-import {
-  INITIAL_CATEGORIES,
-  INITIAL_CUSTOMERS,
-  INITIAL_PRODUCTS,
-  INITIAL_PROMOS,
-  INITIAL_SALES_HISTORY,
-  INITIAL_STOCK_LOGS,
-  INITIAL_STORE_SETTINGS,
-  INITIAL_USERS,
-} from "@/data/mockData";
+import { DEFAULT_STORE_SETTINGS } from "@/lib/constants";
 import {
   ambilKeranjang,
   ambilLogStok,
@@ -72,6 +63,22 @@ import { SwitchAccountModal } from "@/components/users/SwitchAccountModal";
 import { ConfirmModal } from "@/components/common/ConfirmModal";
 import { ToastContainer } from "@/components/pos/ToastContainer";
 
+const DEFAULT_WALKIN_CUSTOMER: Pelanggan = {
+  id: "cust-walkin",
+  nama_pelanggan: "Umum / Walk-in Customer",
+  no_hp: "-",
+  tier: "Walk-in",
+  promo_default_id: "promo-none",
+};
+
+const DEFAULT_NO_PROMO: Promo = {
+  id: "promo-none",
+  nama_promo: "Tanpa Promo / Harga Normal",
+  label_singkat: "Tanpa Promo",
+  nominal_diskon: 0,
+  deskripsi: "Harga normal tanpa potongan.",
+};
+
 export function MegaMulyaApp() {
   const router = useRouter();
 
@@ -82,125 +89,35 @@ export function MegaMulyaApp() {
     return () => window.clearInterval(timer);
   }, []);
 
-  // State utama (dimuat dari Supabase melalui Next.js API Routes -> src/services/api.ts)
+  // State utama — 100% dimuat dari Supabase lewat Next.js API Routes (tanpa mock data)
   const [hydrated, setHydrated] = useState(false);
   const [dbWarning, setDbWarning] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<UserAccount | null>(
-    INITIAL_USERS[0] as UserAccount
-  );
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [activeMenu, setActiveMenu] = useState<NavMenuId>("inventory");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [switchModalOpen, setSwitchModalOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
-  const [categories, setCategories] = useState<Kategori[]>(
-    INITIAL_CATEGORIES as Kategori[]
-  );
-  const [products, setProducts] = useState<Produk[]>(
-    INITIAL_PRODUCTS as Produk[]
-  );
+  const [categories, setCategories] = useState<Kategori[]>([]);
+  const [products, setProducts] = useState<Produk[]>([]);
   const [stockFilter, setStockFilter] = useState<
     "Semua" | "Aman" | "Menipis" | "Habis"
   >("Semua");
 
-  const [customers, setCustomers] = useState<Pelanggan[]>(
-    INITIAL_CUSTOMERS as Pelanggan[]
-  );
-  const [promos, setPromos] = useState<Promo[]>(INITIAL_PROMOS as Promo[]);
+  const [customers, setCustomers] = useState<Pelanggan[]>([]);
+  const [promos, setPromos] = useState<Promo[]>([]);
   const [cart, setCart] = useState<ItemKeranjang[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<Pelanggan>(
-    INITIAL_CUSTOMERS[0] as Pelanggan
+    DEFAULT_WALKIN_CUSTOMER
   );
-  const [selectedPromo, setSelectedPromo] = useState<Promo>(
-    INITIAL_PROMOS[0] as Promo
-  );
+  const [selectedPromo, setSelectedPromo] = useState<Promo>(DEFAULT_NO_PROMO);
 
-  const [salesHistory, setSalesHistory] = useState<Transaksi[]>(
-    INITIAL_SALES_HISTORY as Transaksi[]
-  );
-  const [stockLogs, setStockLogs] = useState<LogStok[]>(
-    INITIAL_STOCK_LOGS as LogStok[]
-  );
+  const [salesHistory, setSalesHistory] = useState<Transaksi[]>([]);
+  const [stockLogs, setStockLogs] = useState<LogStok[]>([]);
   const [storeSettings, setStoreSettings] = useState<PengaturanToko>(
-    INITIAL_STORE_SETTINGS as PengaturanToko
+    DEFAULT_STORE_SETTINGS
   );
-
-  const loadAllData = useCallback(async () => {
-    const [
-      catRes,
-      prodRes,
-      loadedUsers,
-      loadedCustomers,
-      loadedPromos,
-      loadedHistory,
-      loadedLogs,
-      loadedSettings,
-    ] = await Promise.all([
-      ambilSemuaKategori(),
-      ambilSemuaProduk(),
-      ambilSemuaUser(),
-      ambilSemuaPelanggan(),
-      ambilSemuaPromo(),
-      ambilRiwayatTransaksi(),
-      ambilLogStok(),
-      ambilPengaturanToko(),
-    ]);
-
-    if (prodRes.dbError || catRes.dbError) {
-      setDbWarning(prodRes.dbError || catRes.dbError || null);
-    } else {
-      setDbWarning(null);
-    }
-
-    setCategories(catRes.data);
-    setProducts(prodRes.data);
-    setUsers(loadedUsers);
-    setCustomers(loadedCustomers);
-    setPromos(loadedPromos);
-    if (loadedCustomers.length > 0) setSelectedCustomer(loadedCustomers[0]);
-    if (loadedPromos.length > 0) setSelectedPromo(loadedPromos[0]);
-    setSalesHistory(loadedHistory);
-    setStockLogs(loadedLogs);
-    setStoreSettings(loadedSettings);
-  }, []);
-
-  const refreshUsers = useCallback(async () => {
-    const loadedUsers = await ambilSemuaUser();
-    setUsers(loadedUsers);
-    if (currentUser) {
-      const latestSelf = loadedUsers.find((u) => u.id === currentUser.id);
-      if (latestSelf) setCurrentUser(latestSelf);
-    }
-  }, [currentUser]);
-
-  // Muat sesi user & seluruh data dari Supabase lewat Next.js API Routes
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const user = await ambilUserAktif();
-      if (!active) return;
-
-      if (!user) {
-        router.replace("/login");
-        return;
-      }
-
-      setCurrentUser(user);
-      if (user.role === "pembeli" || user.role === "kasir") {
-        setActiveMenu("dashboard");
-      } else {
-        setActiveMenu("inventory");
-      }
-
-      setCart(ambilKeranjang());
-      await loadAllData();
-      if (active) setHydrated(true);
-    })();
-    return () => {
-      active = false;
-    };
-  }, [router, loadAllData]);
 
   // Toasts
   const [toasts, setToasts] = useState<AppToast[]>([]);
@@ -220,6 +137,91 @@ export function MegaMulyaApp() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const loadAllData = useCallback(async (role?: UserAccount["role"]) => {
+    const isStaff = role !== "pembeli";
+
+    const [
+      catRes,
+      prodRes,
+      cartRes,
+      loadedUsers,
+      custRes,
+      promoRes,
+      historyRes,
+      logsRes,
+      settingsRes,
+    ] = await Promise.all([
+      ambilSemuaKategori(),
+      ambilSemuaProduk(),
+      ambilKeranjang(),
+      ambilSemuaUser(),
+      ambilSemuaPelanggan(),
+      ambilSemuaPromo(),
+      ambilRiwayatTransaksi(),
+      isStaff ? ambilLogStok() : Promise.resolve({ data: [] as LogStok[] }),
+      ambilPengaturanToko(),
+    ]);
+
+    const firstError =
+      prodRes.dbError ||
+      catRes.dbError ||
+      cartRes.dbError ||
+      historyRes.dbError ||
+      custRes.dbError ||
+      promoRes.dbError ||
+      settingsRes.dbError ||
+      null;
+    setDbWarning(firstError);
+
+    setCategories(catRes.data);
+    setProducts(prodRes.data);
+    setCart(cartRes.data);
+    setUsers(loadedUsers);
+    setCustomers(custRes.data);
+    setPromos(promoRes.data);
+    setSelectedCustomer(custRes.data[0] || DEFAULT_WALKIN_CUSTOMER);
+    setSelectedPromo(promoRes.data[0] || DEFAULT_NO_PROMO);
+    setSalesHistory(historyRes.data);
+    setStockLogs(logsRes.data);
+    setStoreSettings(settingsRes.data);
+  }, []);
+
+  const refreshUsers = useCallback(async () => {
+    const loadedUsers = await ambilSemuaUser();
+    setUsers(loadedUsers);
+    if (currentUser) {
+      const latestSelf = loadedUsers.find((u) => u.id === currentUser.id);
+      if (latestSelf) setCurrentUser(latestSelf);
+    }
+  }, [currentUser]);
+
+  // Muat sesi user & seluruh data langsung dari Supabase
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const user = await ambilUserAktif();
+      if (!active) return;
+
+      if (!user) {
+        router.replace("/login");
+        return;
+      }
+
+      setCurrentUser(user);
+      if (user.role === "pembeli" || user.role === "kasir") {
+        setActiveMenu("dashboard");
+      } else {
+        setActiveMenu("inventory");
+      }
+
+      await loadAllData(user.role);
+      if (active) setHydrated(true);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [router, loadAllData]);
+
   const appendLog = useCallback(async (entry: Omit<LogStok, "id" | "waktu">) => {
     const saved = await tambahLogStok(entry);
     if (saved) {
@@ -230,7 +232,7 @@ export function MegaMulyaApp() {
   const actorName = currentUser?.nama_lengkap || "Admin";
   const canManageInventory = currentUser?.role === "admin";
 
-  // Ganti Akun (langsung update cookie sesi server & UI sesuai role akun tujuan)
+  // Ganti Akun -> update cookie sesi server + muat ulang keranjang & riwayat milik akun tujuan
   const handleSwitchAccount = useCallback(
     async (userId: string) => {
       const res = await gantiAkunAktif(userId);
@@ -246,13 +248,15 @@ export function MegaMulyaApp() {
         setActiveMenu("inventory");
       }
 
+      await loadAllData(res.user.role);
+
       pushToast(
         "success",
         "Berhasil Ganti Akun",
         `Sekarang masuk sebagai ${res.user.nama_lengkap} (${res.user.role}).`
       );
     },
-    [pushToast]
+    [loadAllData, pushToast]
   );
 
   // Inventory CRUD -> Next.js API Routes -> Supabase
@@ -351,11 +355,9 @@ export function MegaMulyaApp() {
       }
 
       setProducts((prev) => prev.filter((p) => !ids.includes(p.id)));
-      setCart((prev) => {
-        const next = prev.filter((c) => !ids.includes(c.produk_id));
-        simpanKeranjang(next);
-        return next;
-      });
+      const nextCart = cart.filter((c) => !ids.includes(c.produk_id));
+      setCart(nextCart);
+      void simpanKeranjang(nextCart);
 
       if (targetItems.length > 0) {
         await appendLog({
@@ -379,7 +381,7 @@ export function MegaMulyaApp() {
         `${ids.length} item berhasil dihapus dari Supabase.`
       );
     },
-    [products, actorName, appendLog, pushToast]
+    [products, cart, actorName, appendLog, pushToast]
   );
 
   const handleImportProducts = useCallback(
@@ -535,7 +537,21 @@ export function MegaMulyaApp() {
     [pushToast]
   );
 
-  // POS / Keranjang Handlers
+  // POS / Keranjang Handlers -> tersinkron langsung ke tabel `keranjang` Supabase
+  const syncCartToDb = useCallback(
+    async (nextCart: ItemKeranjang[]) => {
+      const res = await simpanKeranjang(nextCart);
+      if (!res.ok) {
+        pushToast(
+          "warning",
+          "Sinkronisasi Keranjang Gagal",
+          res.error
+        );
+      }
+    },
+    [pushToast]
+  );
+
   const handleAddToCart = useCallback(
     (product: Produk) => {
       if (product.stok <= 0) {
@@ -551,29 +567,26 @@ export function MegaMulyaApp() {
         );
         return;
       }
-      setCart((prev) => {
-        const found = prev.find((c) => c.produk_id === product.id);
-        const next = found
-          ? prev.map((c) =>
-              c.produk_id === product.id ? { ...c, qty: c.qty + 1 } : c
-            )
-          : [
-              ...prev,
-              {
-                produk_id: product.id,
-                sku: product.sku,
-                nama_produk: product.nama_produk,
-                merek: product.merek,
-                harga: product.harga,
-                qty: 1,
-                gambar_produk: product.gambar_produk,
-              },
-            ];
-        simpanKeranjang(next);
-        return next;
-      });
+      const nextCart = existing
+        ? cart.map((c) =>
+            c.produk_id === product.id ? { ...c, qty: c.qty + 1 } : c
+          )
+        : [
+            ...cart,
+            {
+              produk_id: product.id,
+              sku: product.sku,
+              nama_produk: product.nama_produk,
+              merek: product.merek,
+              harga: product.harga,
+              qty: 1,
+              gambar_produk: product.gambar_produk,
+            },
+          ];
+      setCart(nextCart);
+      void syncCartToDb(nextCart);
     },
-    [cart, pushToast]
+    [cart, pushToast, syncCartToDb]
   );
 
   const handleUpdateCartQty = useCallback(
@@ -584,11 +597,9 @@ export function MegaMulyaApp() {
 
       const nextQty = existing.qty + delta;
       if (nextQty <= 0) {
-        setCart((prev) => {
-          const next = prev.filter((c) => c.produk_id !== produkId);
-          simpanKeranjang(next);
-          return next;
-        });
+        const nextCart = cart.filter((c) => c.produk_id !== produkId);
+        setCart(nextCart);
+        void syncCartToDb(nextCart);
         return;
       }
       if (product && nextQty > product.stok) {
@@ -599,32 +610,35 @@ export function MegaMulyaApp() {
         );
         return;
       }
-      setCart((prev) => {
-        const next = prev.map((c) =>
-          c.produk_id === produkId ? { ...c, qty: nextQty } : c
-        );
-        simpanKeranjang(next);
-        return next;
-      });
+      const nextCart = cart.map((c) =>
+        c.produk_id === produkId ? { ...c, qty: nextQty } : c
+      );
+      setCart(nextCart);
+      void syncCartToDb(nextCart);
     },
-    [cart, products, pushToast]
+    [cart, products, pushToast, syncCartToDb]
   );
 
-  const handleRemoveFromCart = useCallback((produkId: string) => {
-    setCart((prev) => {
-      const next = prev.filter((c) => c.produk_id !== produkId);
-      simpanKeranjang(next);
-      return next;
-    });
-  }, []);
+  const handleRemoveFromCart = useCallback(
+    (produkId: string) => {
+      const nextCart = cart.filter((c) => c.produk_id !== produkId);
+      setCart(nextCart);
+      void syncCartToDb(nextCart);
+    },
+    [cart, syncCartToDb]
+  );
 
-  const handleClearCart = useCallback(() => {
-    kosongkanKeranjang();
+  const handleClearCart = useCallback(async () => {
     setCart([]);
-    pushToast("info", "Keranjang Dikosongkan", "Semua item telah dihapus.");
+    await kosongkanKeranjang();
+    pushToast(
+      "info",
+      "Keranjang Dikosongkan",
+      "Semua item keranjang telah dihapus dari Supabase."
+    );
   }, [pushToast]);
 
-  // Complete checkout -> POST /api/transaksi (simpan ke Supabase + potong stok otomatis)
+  // Complete checkout -> POST /api/transaksi (validasi harga & stok di server Supabase)
   const handleCompleteTransaction = useCallback(
     async (
       metodePembayaran: PaymentMethodType,
@@ -657,12 +671,13 @@ export function MegaMulyaApp() {
         nama_kasir: isPembeli
           ? `${currentUser.nama_lengkap} (Online)`
           : currentUser.nama_lengkap,
-        pelanggan_id: isPembeli ? currentUser.id : selectedCustomer.id,
+        pelanggan_id: isPembeli ? null : selectedCustomer.id,
         nama_pelanggan: isPembeli
           ? currentUser.nama_lengkap
           : selectedCustomer.nama_pelanggan,
         tier_pelanggan: isPembeli ? "Member Online" : selectedCustomer.tier,
         alamat_pengiriman: alamatPengiriman,
+        promo_id: selectedPromo.id,
         items: cart.map((c) => ({
           produk_id: c.produk_id,
           sku: c.sku,
@@ -688,20 +703,18 @@ export function MegaMulyaApp() {
         return null;
       }
 
-      setProducts((prev) =>
-        prev.map((prod) => {
-          const sold = cart.find((c) => c.produk_id === prod.id);
-          if (!sold) return prod;
-          return { ...prod, stok: Math.max(0, prod.stok - sold.qty) };
-        })
-      );
+      // Sinkronkan stok terbaru dari Supabase
+      const prodReload = await ambilSemuaProduk();
+      if (!prodReload.dbError) {
+        setProducts(prodReload.data);
+      }
 
       for (const item of cart) {
         await appendLog({
           sku: item.sku,
           nama_produk: item.nama_produk,
           aksi: isPembeli ? "Pembelian Online" : "Penjualan Kasir",
-          detail: `Stok berkurang -${item.qty} unit via ${no_invoice}`,
+          detail: `Stok berkurang -${item.qty} unit via ${saved.transaksi.no_invoice}`,
           pelaku: currentUser.nama_lengkap,
           tipe: "sale",
         });
@@ -713,7 +726,7 @@ export function MegaMulyaApp() {
       pushToast(
         "success",
         isPembeli ? "Pesanan Tersimpan" : "Transaksi Selesai",
-        `${no_invoice} berhasil disimpan ke Supabase & stok otomatis dikurangi.`
+        `${saved.transaksi.no_invoice} berhasil disimpan ke Supabase & stok otomatis dikurangi.`
       );
 
       return saved.transaksi;
@@ -828,7 +841,11 @@ export function MegaMulyaApp() {
                     Peringatan Koneksi Supabase ({dbWarning})
                   </p>
                   <p className="mt-0.5 text-[12px]">
-                    Pastikan seluruh isi file{" "}
+                    Pastikan seluruh tabel (termasuk tabel{" "}
+                    <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono font-bold">
+                      keranjang
+                    </code>
+                    ) di{" "}
                     <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono font-bold">
                       supabase_setup.sql
                     </code>{" "}
@@ -853,7 +870,7 @@ export function MegaMulyaApp() {
                 onImportProducts={handleImportProducts}
                 onAddCategory={handleAddCategory}
                 onDeleteCategory={handleDeleteCategory}
-                onRefreshData={loadAllData}
+                onRefreshData={() => loadAllData(currentUser.role)}
                 onNotify={pushToast}
               />
             )}

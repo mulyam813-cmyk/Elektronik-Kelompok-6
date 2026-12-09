@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
-import { DEFAULT_AVATAR_IMAGE } from "@/data/mockData";
+import { DEFAULT_AVATAR_IMAGE } from "@/lib/constants";
 import {
   bacaGambarKeBase64,
   gantiPasswordUser,

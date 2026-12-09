@@ -13,7 +13,6 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { WEEKLY_SALES_REPORT } from "@/data/mockData";
 import type {
   Kategori,
   Pelanggan,
@@ -113,17 +112,33 @@ export function SettingsReportPage({
     });
   }, [history]);
 
+  // Grafik 7 hari terakhir 100% dihitung real-time dari data `transaksi` Supabase (`created_at`)
   const weeklyChartData = useMemo(() => {
-    const base = [...WEEKLY_SALES_REPORT];
-    if (base.length > 0) {
-      base[base.length - 1] = {
-        ...base[base.length - 1],
-        omset: Math.max(base[base.length - 1].omset, todaySalesTotal),
-        transaksi: base[base.length - 1].transaksi + history.length,
+    const dayLabels = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+    const today = new Date();
+    const pad2 = (n: number) => String(n).padStart(2, "0");
+
+    return Array.from({ length: 7 }, (_, idx) => {
+      const d = new Date(today);
+      d.setDate(today.getDate() - (6 - idx));
+      const localDateKey = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+      const matching = history.filter((trx) => {
+        if (!trx.created_at) return false;
+        const td = new Date(trx.created_at);
+        if (Number.isNaN(td.getTime())) return false;
+        const trxKey = `${td.getFullYear()}-${pad2(td.getMonth() + 1)}-${pad2(td.getDate())}`;
+        return trxKey === localDateKey;
+      });
+
+      return {
+        key: localDateKey,
+        day: `${dayLabels[d.getDay()]} ${pad2(d.getDate())}`,
+        omset: matching.reduce((sum, t) => sum + Number(t.total_bayar || 0), 0),
+        transaksi: matching.length,
       };
-    }
-    return base;
-  }, [todaySalesTotal, history.length]);
+    });
+  }, [history]);
 
   const maxOmset = Math.max(...weeklyChartData.map((d) => d.omset), 1);
 
@@ -258,30 +273,45 @@ export function SettingsReportPage({
 
           <div className="mt-6 flex h-44 items-end justify-between gap-2.5 border-b border-slate-200 pb-3">
             {weeklyChartData.map((bar) => {
-              const heightPct = Math.max(
-                12,
-                Math.round((bar.omset / maxOmset) * 100)
-              );
+              const heightPct =
+                bar.omset > 0
+                  ? Math.max(14, Math.round((bar.omset / maxOmset) * 100))
+                  : 6;
               return (
                 <div
-                  key={bar.day}
+                  key={bar.key}
+                  title={`${bar.day}: ${formatRupiah(bar.omset)} (${bar.transaksi} transaksi)`}
                   className="group flex flex-1 flex-col items-center gap-2"
                 >
-                  <span className="font-mono text-[10.5px] font-bold text-slate-500 opacity-0 transition-opacity group-hover:opacity-100">
-                    {formatCompactRupiah(bar.omset)}
+                  <span className="font-mono text-[10px] font-bold text-slate-600">
+                    {bar.omset > 0 ? formatCompactRupiah(bar.omset) : "Rp 0"}
                   </span>
                   <div className="flex h-32 w-full max-w-[44px] items-end rounded-t-xl bg-slate-100 p-1">
                     <div
-                      className="w-full rounded-t-lg bg-[#0A2558] transition-all duration-300 group-hover:bg-blue-600"
+                      className={`w-full rounded-t-lg transition-all duration-300 ${
+                        bar.omset > 0
+                          ? "bg-[#0A2558] group-hover:bg-blue-600"
+                          : "bg-slate-300/70"
+                      }`}
                       style={{ height: `${heightPct}%` }}
                     />
                   </div>
-                  <span className="text-[12px] font-bold text-slate-600">
+                  <span className="text-[11px] font-bold text-slate-600">
                     {bar.day}
                   </span>
                 </div>
               );
             })}
+          </div>
+
+          <div className="mt-3 flex items-center justify-between text-[11.5px] text-slate-500">
+            <span>
+              Total Omset Tercatat:{" "}
+              <strong className="font-mono text-[#0A2558]">
+                {formatRupiah(todaySalesTotal)}
+              </strong>
+            </span>
+            <span>{history.length} transaksi di database</span>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">

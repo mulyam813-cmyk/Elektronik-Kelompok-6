@@ -9,7 +9,7 @@ import {
   ChevronRight,
   SearchX,
 } from "lucide-react";
-import { DEFAULT_PRODUCT_IMAGE } from "@/data/mockData";
+import { DEFAULT_PRODUCT_IMAGE } from "@/lib/constants";
 import type { Produk } from "@/types/inventory";
 import {
   formatMarginLabel,

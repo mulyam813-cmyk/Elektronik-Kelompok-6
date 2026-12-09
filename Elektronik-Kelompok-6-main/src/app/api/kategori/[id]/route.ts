@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { requireAuth } from "@/lib/auth";
 
 export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(["admin"]);
+  if (auth.error) return auth.error;
+
   const { id } = await params;
   const kategoriId = Number(id);
 
-  // Cek apakah kategori masih dipakai oleh produk
   const { count } = await supabase
     .from("produk")
     .select("id", { count: "exact", head: true })

@@ -9,7 +9,7 @@ import {
   ImagePlus,
   RotateCcw,
 } from "lucide-react";
-import { DEFAULT_PRODUCT_IMAGE } from "@/data/mockData";
+import { DEFAULT_PRODUCT_IMAGE } from "@/lib/constants";
 import { bacaGambarKeBase64, uploadGambarKeServer } from "@/services/api";
 import type { Kategori, Produk } from "@/types/inventory";
 import {

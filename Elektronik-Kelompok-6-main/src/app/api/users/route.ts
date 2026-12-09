@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
+import { parseJsonBody, requireAuth } from "@/lib/auth";
 
 const ALLOWED_ROLES = new Set(["admin", "kasir", "pembeli"]);
 
-// GET /api/users -> ambil seluruh daftar akun dari tabel `users` Supabase
+// GET /api/users -> daftar akun (butuh sesi login aktif, tanpa kolom password)
 export async function GET() {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   const { data, error } = await supabase
     .from("users")
     .select(
@@ -19,7 +23,6 @@ export async function GET() {
 
   const users = (data ?? []).map((u) => ({
     ...u,
-    password: "",
     no_hp: u.no_hp || "",
     alamat: u.alamat || "",
     foto_profil: u.foto_profil || "/images/default-avatar.svg",
@@ -28,19 +31,27 @@ export async function GET() {
   return NextResponse.json(users);
 }
 
-// POST /api/users -> Admin menambah akun baru langsung ke Supabase `users`
+// POST /api/users -> Hanya Admin yang boleh membuat akun langsung dari Kelola Akun
 export async function POST(request: Request) {
-  const body = await request.json();
+  const auth = await requireAuth(["admin"]);
+  if (auth.error) return auth.error;
+
+  const parsed = await parseJsonBody<Record<string, unknown>>(request);
+  if (parsed.error) return parsed.error;
+
+  const body = parsed.data;
   const nama_lengkap = String(body.nama_lengkap || "").trim();
   const username = String(body.username || "").trim().toLowerCase();
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
   const no_hp = String(body.no_hp || "").trim();
   const alamat = String(body.alamat || "").trim();
-  const foto_profil = String(
-    body.foto_profil || "/images/default-avatar.svg"
-  ).trim();
-  const role = ALLOWED_ROLES.has(body.role) ? body.role : "pembeli";
+  const foto_profil =
+    String(body.foto_profil || "").trim() || "/images/default-avatar.svg";
+  const role =
+    typeof body.role === "string" && ALLOWED_ROLES.has(body.role)
+      ? body.role
+      : "pembeli";
 
   if (!nama_lengkap || !username || !email || password.length < 6) {
     return NextResponse.json(
@@ -86,13 +97,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: msg }, { status: 400 });
   }
 
-  return NextResponse.json(
-    {
-      user: {
-        ...user,
-        password: "",
-      },
-    },
-    { status: 201 }
-  );
+  return NextResponse.json({ user }, { status: 201 });
 }

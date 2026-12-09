@@ -9,7 +9,7 @@ import {
   UserPlus,
   ShieldCheck,
 } from "lucide-react";
-import { DEFAULT_AVATAR_IMAGE } from "@/data/mockData";
+import { DEFAULT_AVATAR_IMAGE } from "@/lib/constants";
 import type { UserAccount } from "@/types/inventory";
 import { cn } from "@/lib/utils";
 

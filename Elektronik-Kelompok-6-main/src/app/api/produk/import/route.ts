@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { parseJsonBody, requireAuth } from "@/lib/auth";
 
 export async function POST(request: Request) {
-  const body = await request.json();
+  const auth = await requireAuth(["admin"]);
+  if (auth.error) return auth.error;
+
+  const parsed = await parseJsonBody<
+    Array<Record<string, unknown>> | { rows?: Array<Record<string, unknown>> }
+  >(request);
+  if (parsed.error) return parsed.error;
+
+  const body = parsed.data;
   const rows = Array.isArray(body) ? body : body.rows;
 
   if (!Array.isArray(rows) || rows.length === 0) {
@@ -23,7 +32,8 @@ export async function POST(request: Request) {
     harga_beli: Math.max(0, Number(row.harga_beli) || 0),
     harga: Math.max(0, Number(row.harga) || 0),
     stok: Math.max(0, Math.floor(Number(row.stok) || 0)),
-    gambar_produk: row.gambar_produk || "/images/default-product.svg",
+    gambar_produk:
+      String(row.gambar_produk || "").trim() || "/images/default-product.svg",
     garansi: String(row.garansi || "1 Tahun Garansi Resmi").trim(),
     deskripsi: String(row.deskripsi || "").trim(),
   }));

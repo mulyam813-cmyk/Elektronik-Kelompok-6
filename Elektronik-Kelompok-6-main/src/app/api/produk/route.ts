@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { parseJsonBody, requireAuth } from "@/lib/auth";
 
 interface ProdukJoinRow {
   id: string;
@@ -37,6 +38,9 @@ function formatProdukRow(row: ProdukJoinRow) {
 }
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   const { data, error } = await supabase
     .from("produk")
     .select(
@@ -55,7 +59,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json();
+  const auth = await requireAuth(["admin"]);
+  if (auth.error) return auth.error;
+
+  const parsed = await parseJsonBody<Record<string, unknown>>(request);
+  if (parsed.error) return parsed.error;
+
+  const body = parsed.data;
   const cleanSku = String(body.sku || "").trim().toUpperCase();
 
   if (!cleanSku || !String(body.nama_produk || "").trim()) {
@@ -76,7 +86,8 @@ export async function POST(request: Request) {
       harga_beli: Math.max(0, Number(body.harga_beli) || 0),
       harga: Math.max(0, Number(body.harga) || 0),
       stok: Math.max(0, Math.floor(Number(body.stok) || 0)),
-      gambar_produk: body.gambar_produk || "/images/default-product.svg",
+      gambar_produk:
+        String(body.gambar_produk || "").trim() || "/images/default-product.svg",
       garansi: String(body.garansi || "1 Tahun Garansi Resmi").trim(),
       deskripsi: String(body.deskripsi || "").trim(),
     })

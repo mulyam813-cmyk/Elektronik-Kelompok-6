@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { parseJsonBody, requireAuth } from "@/lib/auth";
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(["admin"]);
+  if (auth.error) return auth.error;
+
+  const parsed = await parseJsonBody<{ jumlah_tambah?: number }>(request);
+  if (parsed.error) return parsed.error;
+
   const { id } = await params;
-  const body = await request.json();
-  const jumlah_tambah = Math.floor(Number(body.jumlah_tambah) || 0);
+  const jumlah_tambah = Math.floor(Number(parsed.data.jumlah_tambah) || 0);
 
   if (jumlah_tambah <= 0) {
     return NextResponse.json(

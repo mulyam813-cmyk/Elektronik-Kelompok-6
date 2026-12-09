@@ -1,19 +1,14 @@
 // =============================================================================
 // SATU PINTU DATA (DATA SERVICE) — MEGA MULYA ELEKTRONIK
-// Terhubung 100% ke Backend Next.js API Routes (/api/...) -> Database Supabase!
+// 100% Terhubung ke Next.js API Routes (/api/...) -> Database & Storage Supabase
+// Tanpa data dummy/mock fallback dan tanpa penyimpanan data di localStorage.
 // =============================================================================
 
 import {
   DEFAULT_AVATAR_IMAGE,
   DEFAULT_PRODUCT_IMAGE,
-  INITIAL_CATEGORIES,
-  INITIAL_CUSTOMERS,
-  INITIAL_PRODUCTS,
-  INITIAL_PROMOS,
-  INITIAL_SALES_HISTORY,
-  INITIAL_STOCK_LOGS,
-  INITIAL_STORE_SETTINGS,
-} from "@/data/mockData";
+  DEFAULT_STORE_SETTINGS,
+} from "@/lib/constants";
 import type {
   ItemKeranjang,
   Kategori,
@@ -28,36 +23,6 @@ import type {
 } from "@/types/inventory";
 import { formatShortTimeWib } from "@/utils/formatters";
 
-const STORAGE_KEYS = {
-  USER_AKTIF: "mm_user_aktif_v2",
-  LOGGED_OUT_FLAG: "mm_logged_out_v2",
-  KERANJANG: "mm_keranjang_v2",
-};
-
-function isBrowser(): boolean {
-  return typeof window !== "undefined";
-}
-
-function bacaStorage<T>(key: string, fallback: T): T {
-  if (!isBrowser()) return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function simpanStorage<T>(key: string, data: T): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(data));
-  } catch (err) {
-    console.error("Gagal menyimpan ke localStorage:", err);
-  }
-}
-
 async function fetchJson<T>(
   url: string,
   options?: RequestInit
@@ -65,6 +30,7 @@ async function fetchJson<T>(
   try {
     const res = await fetch(url, {
       cache: "no-store",
+      credentials: "same-origin",
       ...options,
       headers: {
         ...(options?.body instanceof FormData
@@ -115,7 +81,8 @@ export function bacaGambarKeBase64(
     if (file.size > 3 * 1024 * 1024) {
       resolve({
         ok: false,
-        error: "Ukuran gambar maksimal 3 MB. Silakan pilih gambar yang lebih kecil.",
+        error:
+          "Ukuran gambar maksimal 3 MB. Silakan pilih gambar yang lebih kecil.",
       });
       return;
     }
@@ -179,12 +146,8 @@ export async function ambilSemuaKategori(): Promise<{
   dbError?: string;
 }> {
   const res = await fetchJson<Kategori[]>("/api/kategori");
-  if (!res.ok) {
-    return { data: INITIAL_CATEGORIES as Kategori[], dbError: res.error };
-  }
-  return {
-    data: res.data.length > 0 ? res.data : (INITIAL_CATEGORIES as Kategori[]),
-  };
+  if (!res.ok) return { data: [], dbError: res.error };
+  return { data: res.data };
 }
 
 export async function tambahKategori(
@@ -210,9 +173,7 @@ export async function ambilSemuaProduk(): Promise<{
   dbError?: string;
 }> {
   const res = await fetchJson<Produk[]>("/api/produk");
-  if (!res.ok) {
-    return { data: INITIAL_PRODUCTS as Produk[], dbError: res.error };
-  }
+  if (!res.ok) return { data: [], dbError: res.error };
   return { data: res.data };
 }
 
@@ -333,11 +294,6 @@ export async function loginUser(
   });
 
   if (!res.ok) return res;
-
-  simpanStorage(STORAGE_KEYS.USER_AKTIF, res.data.user);
-  if (isBrowser()) {
-    window.localStorage.removeItem(STORAGE_KEYS.LOGGED_OUT_FLAG);
-  }
   return { ok: true, user: res.data.user };
 }
 
@@ -350,11 +306,6 @@ export async function gantiAkunAktif(
   });
 
   if (!res.ok) return res;
-
-  simpanStorage(STORAGE_KEYS.USER_AKTIF, res.data.user);
-  if (isBrowser()) {
-    window.localStorage.removeItem(STORAGE_KEYS.LOGGED_OUT_FLAG);
-  }
   return { ok: true, user: res.data.user };
 }
 
@@ -373,37 +324,19 @@ export async function registerUser(payload: {
   });
 
   if (!res.ok) return res;
-
-  simpanStorage(STORAGE_KEYS.USER_AKTIF, res.data.user);
-  if (isBrowser()) {
-    window.localStorage.removeItem(STORAGE_KEYS.LOGGED_OUT_FLAG);
-  }
   return { ok: true, user: res.data.user };
 }
 
 export async function ambilUserAktif(): Promise<UserAccount | null> {
-  if (!isBrowser()) return null;
-
-  const sudahLogout = window.localStorage.getItem(STORAGE_KEYS.LOGGED_OUT_FLAG);
-  if (sudahLogout === "true") {
-    return null;
-  }
-
   const meRes = await fetchJson<{ user: UserAccount | null }>("/api/auth/me");
   if (meRes.ok && meRes.data.user) {
-    simpanStorage(STORAGE_KEYS.USER_AKTIF, meRes.data.user);
     return meRes.data.user;
   }
-
-  window.localStorage.removeItem(STORAGE_KEYS.USER_AKTIF);
   return null;
 }
 
 export async function logoutUser(): Promise<void> {
-  if (!isBrowser()) return;
   await fetchJson<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
-  window.localStorage.removeItem(STORAGE_KEYS.USER_AKTIF);
-  window.localStorage.setItem(STORAGE_KEYS.LOGGED_OUT_FLAG, "true");
 }
 
 export async function updateProfilUser(
@@ -415,8 +348,7 @@ export async function updateProfilUser(
     alamat: string;
     foto_profil: string;
     role?: UserRole;
-  },
-  isSelf = true
+  }
 ): Promise<{ ok: true; user: UserAccount } | { ok: false; error: string }> {
   const res = await fetchJson<{ user: UserAccount }>(
     `/api/users/${encodeURIComponent(user_id)}`,
@@ -430,9 +362,6 @@ export async function updateProfilUser(
   );
 
   if (!res.ok) return res;
-  if (isSelf) {
-    simpanStorage(STORAGE_KEYS.USER_AKTIF, res.data.user);
-  }
   return { ok: true, user: res.data.user };
 }
 
@@ -450,32 +379,50 @@ export async function gantiPasswordUser(
   );
 
   if (!res.ok) return res;
-  simpanStorage(STORAGE_KEYS.USER_AKTIF, res.data.user);
   return { ok: true, user: res.data.user };
 }
 
 // =============================================================================
-// 4. KERANJANG, PELANGGAN, PROMO & TRANSAKSI (FULL CRUD -> SUPABASE)
+// 4. KERANJANG (SUPABASE `keranjang`), PELANGGAN, PROMO & TRANSAKSI
 // =============================================================================
 
-export function ambilKeranjang(): ItemKeranjang[] {
-  return bacaStorage<ItemKeranjang[]>(STORAGE_KEYS.KERANJANG, []);
+export async function ambilKeranjang(): Promise<{
+  data: ItemKeranjang[];
+  dbError?: string;
+}> {
+  const res = await fetchJson<ItemKeranjang[]>("/api/keranjang");
+  if (!res.ok) return { data: [], dbError: res.error };
+  return { data: res.data };
 }
 
-export function simpanKeranjang(items: ItemKeranjang[]): void {
-  simpanStorage(STORAGE_KEYS.KERANJANG, items);
+export async function simpanKeranjang(
+  items: ItemKeranjang[]
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await fetchJson<{ ok: boolean }>("/api/keranjang", {
+    method: "PUT",
+    body: JSON.stringify({
+      items: items.map((i) => ({ produk_id: i.produk_id, qty: i.qty })),
+    }),
+  });
+  return res.ok ? { ok: true } : res;
 }
 
-export function kosongkanKeranjang(): void {
-  simpanStorage(STORAGE_KEYS.KERANJANG, []);
+export async function kosongkanKeranjang(): Promise<
+  { ok: true } | { ok: false; error: string }
+> {
+  const res = await fetchJson<{ ok: boolean }>("/api/keranjang", {
+    method: "DELETE",
+  });
+  return res.ok ? { ok: true } : res;
 }
 
-export async function ambilSemuaPelanggan(): Promise<Pelanggan[]> {
+export async function ambilSemuaPelanggan(): Promise<{
+  data: Pelanggan[];
+  dbError?: string;
+}> {
   const res = await fetchJson<Pelanggan[]>("/api/pelanggan");
-  if (!res.ok || res.data.length === 0) {
-    return INITIAL_CUSTOMERS as Pelanggan[];
-  }
-  return res.data;
+  if (!res.ok) return { data: [], dbError: res.error };
+  return { data: res.data };
 }
 
 export async function tambahPelanggan(payload: {
@@ -500,12 +447,13 @@ export async function hapusPelanggan(
   return res.ok ? { ok: true } : res;
 }
 
-export async function ambilSemuaPromo(): Promise<Promo[]> {
+export async function ambilSemuaPromo(): Promise<{
+  data: Promo[];
+  dbError?: string;
+}> {
   const res = await fetchJson<Promo[]>("/api/promo");
-  if (!res.ok || res.data.length === 0) {
-    return INITIAL_PROMOS as Promo[];
-  }
-  return res.data;
+  if (!res.ok) return { data: [], dbError: res.error };
+  return { data: res.data };
 }
 
 export async function tambahPromo(payload: {
@@ -530,12 +478,13 @@ export async function hapusPromo(
   return res.ok ? { ok: true } : res;
 }
 
-export async function ambilRiwayatTransaksi(): Promise<Transaksi[]> {
+export async function ambilRiwayatTransaksi(): Promise<{
+  data: Transaksi[];
+  dbError?: string;
+}> {
   const res = await fetchJson<Transaksi[]>("/api/transaksi");
-  if (!res.ok) {
-    return INITIAL_SALES_HISTORY as Transaksi[];
-  }
-  return res.data;
+  if (!res.ok) return { data: [], dbError: res.error };
+  return { data: res.data };
 }
 
 export async function simpanTransaksi(
@@ -547,7 +496,6 @@ export async function simpanTransaksi(
   });
 
   if (!res.ok) return res;
-  kosongkanKeranjang();
   return { ok: true, transaksi: res.data };
 }
 
@@ -565,12 +513,13 @@ export async function hapusTransaksi(
 // 5. LOG AKTIVITAS STOK & PENGATURAN TOKO (SUPABASE)
 // =============================================================================
 
-export async function ambilLogStok(): Promise<LogStok[]> {
+export async function ambilLogStok(): Promise<{
+  data: LogStok[];
+  dbError?: string;
+}> {
   const res = await fetchJson<LogStok[]>("/api/log-stok");
-  if (!res.ok) {
-    return INITIAL_STOCK_LOGS as LogStok[];
-  }
-  return res.data;
+  if (!res.ok) return { data: [], dbError: res.error };
+  return { data: res.data };
 }
 
 export async function tambahLogStok(
@@ -586,12 +535,13 @@ export async function tambahLogStok(
   return res.ok ? res.data : null;
 }
 
-export async function ambilPengaturanToko(): Promise<PengaturanToko> {
+export async function ambilPengaturanToko(): Promise<{
+  data: PengaturanToko;
+  dbError?: string;
+}> {
   const res = await fetchJson<PengaturanToko>("/api/pengaturan");
-  if (!res.ok) {
-    return INITIAL_STORE_SETTINGS as PengaturanToko;
-  }
-  return res.data;
+  if (!res.ok) return { data: DEFAULT_STORE_SETTINGS, dbError: res.error };
+  return { data: res.data };
 }
 
 export async function simpanPengaturanToko(

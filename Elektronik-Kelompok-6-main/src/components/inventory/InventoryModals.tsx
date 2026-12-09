@@ -12,7 +12,7 @@ import {
   CheckCircle2,
   FileSpreadsheet,
 } from "lucide-react";
-import { DEFAULT_PRODUCT_IMAGE } from "@/data/mockData";
+import { DEFAULT_PRODUCT_IMAGE } from "@/lib/constants";
 import type { Kategori, LogStok, Produk } from "@/types/inventory";
 import { formatRupiah } from "@/utils/formatters";
 import { cn } from "@/lib/utils";

@@ -12,7 +12,7 @@ import {
   Camera,
   CheckCircle2,
 } from "lucide-react";
-import { DEFAULT_AVATAR_IMAGE } from "@/data/mockData";
+import { DEFAULT_AVATAR_IMAGE } from "@/lib/constants";
 import {
   bacaGambarKeBase64,
   hapusUser,
@@ -150,18 +150,14 @@ export function UsersManagementPage({
     }
 
     if (editingUser) {
-      const res = await updateProfilUser(
-        editingUser.id,
-        {
-          nama_lengkap: namaLengkap,
-          email,
-          no_hp: noHp,
-          alamat,
-          foto_profil: finalFotoUrl,
-          role,
-        },
-        editingUser.id === currentUser.id
-      );
+      const res = await updateProfilUser(editingUser.id, {
+        nama_lengkap: namaLengkap,
+        email,
+        no_hp: noHp,
+        alamat,
+        foto_profil: finalFotoUrl,
+        role,
+      });
       setIsSubmitting(false);
 
       if (!res.ok) {

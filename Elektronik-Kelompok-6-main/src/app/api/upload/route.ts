@@ -1,14 +1,25 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { requireAuth } from "@/lib/auth";
 
 const ALLOWED_BUCKETS = new Set(["produk", "avatars"]);
 
 export async function POST(request: Request) {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
     const rawBucket = String(formData.get("bucket") || "produk");
     const bucket = ALLOWED_BUCKETS.has(rawBucket) ? rawBucket : "produk";
+
+    if (bucket === "produk" && auth.user.role !== "admin") {
+      return NextResponse.json(
+        { error: "Hanya Admin yang dapat mengunggah gambar produk." },
+        { status: 403 }
+      );
+    }
 
     if (!file) {
       return NextResponse.json(

@@ -48,7 +48,7 @@ export interface UserAccount {
   username: string;
   nama_lengkap: string;
   email: string;
-  password: string;
+  password?: string;
   no_hp: string;
   alamat: string;
   foto_profil: string;
@@ -56,7 +56,7 @@ export interface UserAccount {
   created_at: string;
 }
 
-// Data keranjang belanja (disimpan di localStorage / session)
+// Tabel: keranjang (tersimpan per user_id di Supabase)
 export interface ItemKeranjang {
   produk_id: string;
   sku: string;
@@ -101,10 +101,11 @@ export interface Transaksi {
   no_invoice: string;
   user_id: string;
   nama_kasir: string;
-  pelanggan_id: string;
+  pelanggan_id?: string | null;
   nama_pelanggan: string;
   tier_pelanggan: string;
-  alamat_pengiriman?: string;
+  alamat_pengiriman?: string | null;
+  promo_id?: string;
   items: DetailTransaksi[];
   subtotal: number;
   diskon: number;
@@ -115,6 +116,7 @@ export interface Transaksi {
   kembalian: number;
   status_transaksi: "Selesai" | "Diproses";
   tanggal_transaksi: string;
+  created_at?: string;
 }
 
 // Tabel: log_stok
